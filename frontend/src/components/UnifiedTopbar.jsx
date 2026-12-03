@@ -31,6 +31,7 @@ const PUBLIC_LINKS = [
   { key: 'people',        to: '/people',        label: 'คณาจารย์' },
   { key: 'announcements', to: '/announcements', label: 'ประชาสัมพันธ์' },
   { key: 'showcase',      to: '/showcase',      label: 'Showcase' },
+  { key: 'layoff',        to: '/if-layoff',     label: 'สมมุติว่าโดน layoff' },
   { key: 'alumni',        to: '/alumni',        label: 'ศิษย์เก่า' },
 ];
 
@@ -38,6 +39,8 @@ const PUBLIC_LINKS = [
 const PATH_SECTIONS = [
   ['/learn', 'learn'], ['/people', 'people'], ['/publications', 'people'],
   ['/announcements', 'announcements'], ['/showcase', 'showcase'], ['/alumni', 'alumni'],
+  ['/if-layoff', 'layoff'], ['/layoff', 'layoff'],
+  ['/brand-monitor', 'tools'],
   ['/market-research', 'tools'], ['/brand-equity', 'tools'], ['/surveys', 'tools'],
   ['/research/conjoint', 'tools'], ['/conjoint', 'tools'],
   ['/projects', 'projects'], ['/admin', 'admin'],
@@ -48,11 +51,12 @@ const sectionForPath = (pathname) => {
   return hit ? hit[1] : '';
 };
 // 'active' keys that mean "somewhere inside the Tools menu"
-const TOOL_KEYS = ['tools', 'brand_equity', 'conjoint', 'surveys', 'customer_journey', 'customer_value', 'customer_behavior'];
+const TOOL_KEYS = ['tools', 'brand_equity', 'brand_monitor', 'conjoint', 'surveys', 'customer_journey', 'customer_value', 'customer_behavior'];
 
 // Labels match the research hub (/market-research) cards and the page titles.
 const TOOLS_LINKS = [
   { to: '/market-research',                       label: 'ภาพรวมเครื่องมือทั้งหมด', hint: 'ALL' },
+  { to: '/brand-monitor',                         label: 'Brand Image Monitor', hint: 'BM' },
   { to: '/brand-equity',                          label: 'Brand Health Check', hint: 'BE' },
   { to: '/market-research/conjoint-analysis',     label: 'Conjoint Analysis', hint: 'CJ' },
   { to: '/market-research/customer-value',         label: 'Customer Value Lab', hint: 'CV' },

@@ -44,15 +44,16 @@ class TestUnifiedShowcaseIndex:
         r = client.get(f"{BASE_URL}/api/showcase/index")
         data = r.json()
         # top-level keys
-        for k in ("featured_topics", "brand_equity", "conjoint", "totals"):
+        for k in ("featured_topics", "brand_equity", "conjoint", "brand_monitor", "totals"):
             assert k in data, f"missing top-level key '{k}': keys={list(data.keys())}"
         # types
         assert isinstance(data["featured_topics"], list)
         assert isinstance(data["brand_equity"], list)
         assert isinstance(data["conjoint"], list)
+        assert isinstance(data["brand_monitor"], list)
         assert isinstance(data["totals"], dict)
         # totals sub-keys
-        for k in ("brand_equity", "conjoint", "responses", "topics"):
+        for k in ("brand_equity", "conjoint", "brand_monitor", "responses", "topics"):
             assert k in data["totals"], f"missing totals.'{k}'"
             assert isinstance(data["totals"][k], int)
 
@@ -60,7 +61,7 @@ class TestUnifiedShowcaseIndex:
         r = client.get(f"{BASE_URL}/api/showcase/index")
         data = r.json()
         # spot-check nested items
-        for item in (data.get("brand_equity") or []) + (data.get("conjoint") or []):
+        for item in (data.get("brand_equity") or []) + (data.get("conjoint") or []) + (data.get("brand_monitor") or []):
             assert "_id" not in item, f"_id leaked in item: {item}"
         for topic in data.get("featured_topics") or []:
             assert "_id" not in topic
@@ -85,11 +86,23 @@ class TestUnifiedShowcaseIndex:
             assert "topic" in it
             assert "attributes_count" in it
 
+    def test_bm_items_have_method_slug_and_url(self, client):
+        r = client.get(f"{BASE_URL}/api/showcase/index")
+        data = r.json()
+        bm = data.get("brand_monitor") or []
+        assert len(bm) >= 4
+        for it in bm:
+            assert it.get("method") == "brand_monitor"
+            assert it.get("slug"), f"BM item missing slug: {it}"
+            assert it.get("topic")
+            assert it.get("url") == f"/brand-monitor?industry={it['slug']}"
+
     def test_totals_consistent_with_arrays(self, client):
         r = client.get(f"{BASE_URL}/api/showcase/index")
         data = r.json()
         assert data["totals"]["brand_equity"] == len(data["brand_equity"])
         assert data["totals"]["conjoint"] == len(data["conjoint"])
+        assert data["totals"]["brand_monitor"] == len(data["brand_monitor"])
 
 
 # ---------------------------------------------------------------------------

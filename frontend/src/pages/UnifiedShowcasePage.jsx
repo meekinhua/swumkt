@@ -1,12 +1,39 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
-import { BeTopbar, BeLoading } from './brand-equity/be-components';
+import { BeTopbar, BeLoading, SWU_LOGO_URL } from './brand-equity/be-components';
 import copyToClipboard from '../lib/clipboard';
 import './brand-equity/brand-equity-styles.css';
 import { useSiteText } from '@/hooks/useSiteText';
+import useDocumentMeta from '@/hooks/useDocumentMeta';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const getStudyHref = (item) => {
+  if (!item) return '/showcase';
+  if (item.method === 'brand_equity') return `/showcase/${item.share_token}`;
+  if (item.method === 'brand_monitor') return item.url || `/brand-monitor?industry=${item.slug || item.id}`;
+  return `/conjoint/results/${item.id}`;
+};
+
+const SHOWCASE_BRAND_FAQ = [
+  {
+    q: 'เช็กภาพลักษณ์แบรนด์และเปรียบเทียบคะแนนแบรนด์ไทยได้ที่ไหน?',
+    a: 'สามารถดูได้ฟรีในหน้า Showcase นี้ทันที ทั้งส่วน Brand Image Monitor ที่ติดตามภาพลักษณ์ 36 หมวดอุตสาหกรรม 269 แบรนด์ไทยแบบเรียลไทม์ และคลังงานวิจัย Brand Equity ที่เปิดผลสำรวจเทียบคู่แข่งไว้แบบสาธารณะ',
+  },
+  {
+    q: 'Brand Equity ต่างจาก Brand Image Monitor อย่างไร?',
+    a: 'Brand Equity วัดความแข็งแรงของแบรนด์เชิงลึกจากแบบสอบถาม 4 มิติตามกรอบ David Aaker (Awareness · Perceived Quality · Identity vs Image · Loyalty) ส่วน Brand Image Monitor วัดภาพจำ กระแสข่าว ความนิยมแอป และวิกฤต 12 เดือนจาก Secondary Data บนอินเทอร์เน็ตโดยไม่ต้องแจกแบบสอบถาม',
+  },
+  {
+    q: 'ข้อมูลภาพลักษณ์แบรนด์ 36 หมวดมาจากแหล่งไหนบ้าง?',
+    a: 'รวบรวมจากแหล่งข้อมูลสาธารณะ 8 ช่องทาง ได้แก่ Google News ภาษาไทย, Bing News, กระทู้ชุมชน Pantip, ข่าวต่างประเทศ (Global EN Press), Google & YouTube Suggest (คำค้นหา/คู่แข่ง vs/ปัญหา), เรตติ้ง Apple App Store Thailand, Wikipedia Pageviews และความจำข่าววิกฤตย้อนหลัง 12 เดือน โดยคัดกรองสื่อค่ายตัวเองออกอัตโนมัติ',
+  },
+  {
+    q: 'เจ้าของแบรนด์ SME หรือนิสิตสามารถสร้างงานวิจัยแบรนด์เองฟรีได้ไหม?',
+    a: 'ทำได้ฟรี 100% บนแพลตฟอร์ม SWU MKT ทั้งเครื่องมือสร้างแบบสอบถาม Brand Health Check (/brand-equity) สำหรับเก็บข้อมูลลูกค้าจริง และเครื่องมือ Brand Image Monitor (/brand-monitor) ที่กดโหมด Custom Compare เพื่อเทียบแบรนด์ที่สนใจได้ทันที',
+  },
+];
 
 // ────────────────────────────────────────────────────────────────────────────
 // Editorial Monogram — deterministic logo fallback
@@ -68,8 +95,14 @@ const BrandMark = ({ topic, logoUrl, size = 56 }) => {
 // ────────────────────────────────────────────────────────────────────────────
 // Method tag
 // ────────────────────────────────────────────────────────────────────────────
+const METHOD_STYLE = {
+  brand_equity:  { bg: 'rgba(14,85,56,0.10)',  fg: '#0E5538', accent: '#0E5538', fallbackShort: 'BE' },
+  conjoint:      { bg: 'rgba(200,16,46,0.10)', fg: '#C8102E', accent: '#C8102E', fallbackShort: 'CJ' },
+  brand_monitor: { bg: 'rgba(29,78,216,0.10)', fg: '#1D4ED8', accent: '#1D4ED8', fallbackShort: 'BM' },
+};
+
 const MethodTag = ({ method, short }) => {
-  const isBE = method === 'brand_equity';
+  const st = METHOD_STYLE[method] || METHOD_STYLE.conjoint;
   return (
     <span
       data-testid={`method-tag-${method}`}
@@ -77,12 +110,12 @@ const MethodTag = ({ method, short }) => {
         display: 'inline-flex', alignItems: 'center',
         padding: '4px 9px', fontSize: 10, letterSpacing: '0.14em',
         fontWeight: 700, fontFamily: 'JetBrains Mono, monospace',
-        background: isBE ? 'rgba(14,85,56,0.10)' : 'rgba(200,16,46,0.10)',
-        color:      isBE ? '#0E5538'            : '#C8102E',
+        background: st.bg,
+        color:      st.fg,
         textTransform: 'uppercase',
       }}
     >
-      {short || (isBE ? 'BE' : 'CJ')}
+      {short || st.fallbackShort}
     </span>
   );
 };
@@ -90,22 +123,26 @@ const MethodTag = ({ method, short }) => {
 // ────────────────────────────────────────────────────────────────────────────
 // Study card — asymmetric 3-col grid
 // ────────────────────────────────────────────────────────────────────────────
-const ShowcaseCard = ({ item, onOpen, accent }) => {
-  const isBE = item.method === 'brand_equity';
-  const subline = isBE
+const ShowcaseCard = ({ item, accent }) => {
+  const st = METHOD_STYLE[item.method] || METHOD_STYLE.conjoint;
+  const href = getStudyHref(item);
+  const subline = item.method === 'brand_equity'
     ? `${item.response_count || 0} responses${item.competitors?.length ? ' · ' + item.competitors.slice(0, 2).join(' · ') : ''}`
-    : `${item.attributes_count || 0} attributes${item.category ? ' · ' + item.category : ''}`;
+    : item.method === 'brand_monitor'
+      ? `${item.brands_count || 0} แบรนด์${item.leader?.name ? ` · นำโดย ${item.leader.name} (${item.leader.score})` : ''}`
+      : `${item.attributes_count || 0} attributes${item.category ? ' · ' + item.category : ''}`;
 
   return (
-    <button
+    <Link
+      to={href}
       data-testid={`showcase-card-${item.method}-${item.id}`}
-      onClick={onOpen}
       className="group"
       style={{
         textAlign: 'left', cursor: 'pointer', background: '#FFFFFF',
         border: '1px solid rgba(10,10,10,0.15)',
         padding: 0, minHeight: 260, position: 'relative',
         display: 'flex', flexDirection: 'column',
+        textDecoration: 'none', color: 'inherit',
         transition: 'all 320ms cubic-bezier(.2,.8,.2,1)',
       }}
       onMouseEnter={(e) => {
@@ -120,7 +157,7 @@ const ShowcaseCard = ({ item, onOpen, accent }) => {
       }}
     >
       {/* Top accent line */}
-      <div style={{ height: 3, background: isBE ? '#0E5538' : '#C8102E', flexShrink: 0 }}/>
+      <div style={{ height: 3, background: st.accent, flexShrink: 0 }}/>
 
       <div style={{ padding: '24px 24px 20px', display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -177,14 +214,14 @@ const ShowcaseCard = ({ item, onOpen, accent }) => {
           OPEN →
         </span>
       </div>
-    </button>
+    </Link>
   );
 };
 
 // ────────────────────────────────────────────────────────────────────────────
 // Featured topic — full-width Tetris split panel
 // ────────────────────────────────────────────────────────────────────────────
-const FeaturedTopicCard = ({ topic, onOpen }) => (
+const FeaturedTopicCard = ({ topic }) => (
   <div
     data-testid={`featured-topic-${topic.topic}`}
     style={{
@@ -234,15 +271,16 @@ const FeaturedTopicCard = ({ topic, onOpen }) => (
       display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12,
     }}>
       {topic.studies.map(s => (
-        <button
+        <Link
           key={`${s.method}-${s.id}`}
-          onClick={() => onOpen(s)}
+          to={getStudyHref(s)}
           data-testid={`featured-method-${s.method}-${s.id}`}
           style={{
             padding: '20px 18px', background: '#FAFAFA',
             border: '1px solid rgba(10,10,10,0.15)',
             textAlign: 'left', cursor: 'pointer',
             display: 'flex', flexDirection: 'column', gap: 10,
+            textDecoration: 'none', color: 'inherit',
             transition: 'all 240ms ease',
           }}
           onMouseEnter={(e) => {
@@ -271,7 +309,7 @@ const FeaturedTopicCard = ({ topic, onOpen }) => (
                         fontFamily: 'JetBrains Mono', letterSpacing: '0.14em', fontWeight: 700 }}>
             OPEN →
           </div>
-        </button>
+        </Link>
       ))}
     </div>
   </div>
@@ -286,11 +324,11 @@ const MethodsPrimer = () => (
     background: '#0A0A0A', color: '#FAFAFA',
     display: 'grid', gap: 48,
     gridTemplateColumns: 'minmax(0,1fr)',
-  }} className="md:!grid-cols-[5fr_7fr] md:!p-20 md:!gap-24">
+  }} className="md:!grid-cols-[4fr_8fr] md:!p-16 md:!gap-16">
     <div>
       <div style={{ fontSize: 10, fontFamily: 'JetBrains Mono', letterSpacing: '0.18em',
                      opacity: 0.6, marginBottom: 12, fontWeight: 700 }}>
-        METHODS PRIMER · 01 — 02
+        METHODS PRIMER · 01 — 03
       </div>
       <h3 style={{ fontFamily: 'IBM Plex Serif, serif', fontSize: 'clamp(28px, 4vw, 44px)',
                    fontWeight: 500, margin: 0, lineHeight: 1.08, letterSpacing: '-0.02em',
@@ -298,11 +336,11 @@ const MethodsPrimer = () => (
         เลือกใช้วิธีไหน<br/>กับงานวิจัยของคุณ?
       </h3>
       <p style={{ fontSize: 13, lineHeight: 1.7, marginTop: 24, opacity: 0.7, maxWidth: 360 }}>
-        สองวิธีจับคนละมุมของการตัดสินใจซื้อ — survey วัดสถานะปัจจุบัน
-        ส่วน conjoint ทำนาย trade-off ที่ผู้บริโภคยังไม่บอกออกมาตรง ๆ
+        สามวิธีจับคนละมุมของตลาด — survey วัดสถานะปัจจุบัน,
+        conjoint ทำนาย trade-off และ Brand Monitor ส่องสัญญาณจริงจากอินเทอร์เน็ตแบบเรียลไทม์
       </p>
     </div>
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 40 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 32 }}>
       <div style={{ borderTop: '2px solid rgba(244,240,234,0.3)', paddingTop: 20 }}>
         <div style={{ fontSize: 11, fontFamily: 'JetBrains Mono', letterSpacing: '0.18em',
                        color: '#7FB39A', marginBottom: 14, fontWeight: 700 }}>
@@ -333,6 +371,21 @@ const MethodsPrimer = () => (
           ทำให้รู้ว่า attribute ไหนสำคัญสุด และตั้งราคา/ออกแบบสินค้าใหม่ได้แม่นยำ
         </p>
       </div>
+      <div style={{ borderTop: '2px solid rgba(244,240,234,0.3)', paddingTop: 20 }}>
+        <div style={{ fontSize: 11, fontFamily: 'JetBrains Mono', letterSpacing: '0.18em',
+                       color: '#93C5FD', marginBottom: 14, fontWeight: 700 }}>
+          03 · BRAND IMAGE MONITOR
+        </div>
+        <h4 style={{ fontSize: 22, margin: '0 0 16px', fontFamily: 'IBM Plex Serif, serif',
+                     fontWeight: 500, letterSpacing: '-0.01em', color: '#FAFAFA' }}>
+          Secondary Data Radar (ไม่ต้องเก็บแบบสอบถาม)
+        </h4>
+        <p style={{ fontSize: 13, opacity: 0.78, lineHeight: 1.7, margin: 0 }}>
+          ติดตาม <strong style={{ color: '#FAFAFA' }}>ภาพจำและกระแสจริง</strong> จากข่าวออนไลน์,
+          Google/YouTube Suggest, Wikipedia, แผนภาพ Brand Associations (POP/POD)
+          และความจำวิกฤตย้อนหลัง 12 เดือนแบบอัตโนมัติ
+        </p>
+      </div>
     </div>
   </section>
 );
@@ -340,8 +393,9 @@ const MethodsPrimer = () => (
 // ────────────────────────────────────────────────────────────────────────────
 // Editor's Pick — magazine-cover hero between page hero and catalog
 // ────────────────────────────────────────────────────────────────────────────
-const EditorPickHero = ({ pick, study, onOpen }) => {
+const EditorPickHero = ({ pick, study }) => {
   const isBE = study.method === 'brand_equity';
+  const href = getStudyHref(study);
   const headline = pick.headline || study.topic || study.title || '(featured)';
   const subhead  = pick.subhead  || study.description || (isBE
     ? `Brand Equity study · ${study.response_count || 0} responses${study.category ? ' · ' + study.category : ''}`
@@ -427,14 +481,15 @@ const EditorPickHero = ({ pick, study, onOpen }) => {
             {subhead}
           </p>
         </div>
-        <button
-          onClick={onOpen}
+        <Link
+          to={href}
           data-testid="editor-pick-open-btn"
           style={{
             alignSelf: 'flex-start',
             padding: '13px 22px', fontSize: 11, fontWeight: 700,
             fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.18em',
             background: '#0A0A0A', color: '#FFFFFF', border: 'none',
+            textDecoration: 'none', display: 'inline-block',
             cursor: 'pointer', transition: 'all 200ms ease',
             textTransform: 'uppercase',
           }}
@@ -442,7 +497,7 @@ const EditorPickHero = ({ pick, study, onOpen }) => {
           onMouseLeave={(e) => { e.currentTarget.style.background = '#0A0A0A'; }}
         >
           ดูงานวิจัยฉบับเต็ม →
-        </button>
+        </Link>
       </div>
     </section>
   );
@@ -458,12 +513,12 @@ const UnifiedShowcasePage = () => {
   const [landing, setLanding] = useState(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('brand_equity');
+  const [bmGroup, setBmGroup] = useState('featured');
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
 
   useEffect(() => {
     const initialTab = searchParams.get('tab');
-    if (initialTab && ['all', 'brand_equity', 'conjoint'].includes(initialTab)) {
+    if (initialTab && ['all', 'brand_equity', 'conjoint', 'brand_monitor'].includes(initialTab)) {
       setTab(initialTab);
     }
     (async () => {
@@ -482,10 +537,101 @@ const UnifiedShowcasePage = () => {
     })();
   }, [searchParams]);
 
-  const open = (item) => {
-    if (item.method === 'brand_equity') navigate(`/showcase/${item.share_token}`);
-    else                                navigate(`/conjoint/results/${item.id}`);
-  };
+  const showcaseTitle = t(
+    'seo.showcase.title',
+    'วิจัยแบรนด์ & ภาพลักษณ์แบรนด์ไทย (Brand Equity · Brand Image Monitor · Conjoint) | SWU MKT Showcase',
+  );
+  const showcaseDesc = t(
+    'seo.showcase.description',
+    'รวมคลังวิจัยแบรนด์ไทยเปิดสาธารณะ วัดคุณค่าแบรนด์ (Brand Equity ตามกรอบ Aaker), ส่องภาพลักษณ์แบรนด์เรียลไทม์ 36 หมวด 269 แบรนด์ (Brand Image Monitor) และ Conjoint Analysis โดยสาขาการตลาด มศว',
+  );
+  const showcaseKeywords =
+    'แบรนด์, ภาพลักษณ์แบรนด์, วิจัยแบรนด์, วัดแบรนด์, คุณค่าแบรนด์, Brand Equity, Brand Image Monitor, วิเคราะห์แบรนด์ไทย, เปรียบเทียบแบรนด์, Conjoint Analysis, การตลาด มศว';
+  const showcaseUrl = typeof window !== 'undefined' ? `${window.location.origin}/showcase` : 'https://swumkt.org/showcase';
+
+  const showcaseJsonLd = useMemo(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://swumkt.org';
+    const beList = data?.brand_equity || [];
+    const bmList = data?.brand_monitor || [];
+    const cjList = data?.conjoint || [];
+    const listPool = [
+      ...beList.slice(0, 10),
+      ...bmList.filter((x) => x.featured).slice(0, 10),
+      ...cjList.slice(0, 10),
+    ].slice(0, 30);
+
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'CollectionPage',
+          name: showcaseTitle,
+          description: showcaseDesc,
+          url: showcaseUrl,
+          inLanguage: 'th-TH',
+          keywords: showcaseKeywords,
+          about: [
+            'Brand Equity',
+            'Brand Image',
+            'Brand Positioning',
+            'Brand Monitoring',
+            'Conjoint Analysis',
+            'Market Research Thailand',
+          ],
+          publisher: {
+            '@type': 'Organization',
+            name: 'สาขาการตลาด มหาวิทยาลัยศรีนครินทรวิโรฒ (SWU Marketing)',
+            url: origin,
+            logo: {
+              '@type': 'ImageObject',
+              url: SWU_LOGO_URL,
+            },
+          },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'หน้าหลัก · การตลาด มศว', item: `${origin}/` },
+            { '@type': 'ListItem', position: 2, name: 'Showcase วิจัยแบรนด์ & การตลาด', item: showcaseUrl },
+          ],
+        },
+        ...(listPool.length > 0
+          ? [{
+              '@type': 'ItemList',
+              name: 'คลังงานวิจัยแบรนด์ไทยและ Brand Image Monitor',
+              numberOfItems: listPool.length,
+              itemListElement: listPool.map((it, idx) => ({
+                '@type': 'ListItem',
+                position: idx + 1,
+                name: it.topic || it.title || it.slug || 'Brand Research',
+                url: `${origin}${getStudyHref(it)}`,
+              })),
+            }]
+          : []),
+        {
+          '@type': 'FAQPage',
+          mainEntity: SHOWCASE_BRAND_FAQ.map((f) => ({
+            '@type': 'Question',
+            name: f.q,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: f.a,
+            },
+          })),
+        },
+      ],
+    };
+  }, [data, showcaseTitle, showcaseDesc, showcaseKeywords, showcaseUrl]);
+
+  useDocumentMeta({
+    title: showcaseTitle,
+    description: showcaseDesc,
+    keywords: showcaseKeywords,
+    url: showcaseUrl,
+    image: t('seo.showcase.ogImage', SWU_LOGO_URL),
+    type: 'website',
+    jsonLd: showcaseJsonLd,
+  });
 
   if (loading) {
     return (
@@ -500,7 +646,17 @@ const UnifiedShowcasePage = () => {
   const featured = data.featured_topics || [];
   const beItems  = data.brand_equity || [];
   const cjItems  = data.conjoint || [];
+  const bmItems  = data.brand_monitor || [];
+  const bmGroups = data.brand_monitor_groups || [];
   const totals   = data.totals || {};
+  const visibleBmItems = (() => {
+    if (bmGroup === 'all') return bmItems;
+    if (bmGroup === 'featured') {
+      const f = bmItems.filter((x) => x.featured);
+      return f.length > 0 ? f : bmItems.slice(0, 8);
+    }
+    return bmItems.filter((x) => x.group === bmGroup);
+  })();
   const pick     = landing?.showcase_editor_pick;
   const pickStudy = (() => {
     if (!pick?.enabled || !pick?.study_id) return null;
@@ -510,9 +666,10 @@ const UnifiedShowcasePage = () => {
   })();
 
   const filteredCombined = (() => {
-    if (tab === 'brand_equity') return beItems;
-    if (tab === 'conjoint')     return cjItems;
-    return [...beItems, ...cjItems].sort((a, b) =>
+    if (tab === 'brand_equity')  return beItems;
+    if (tab === 'conjoint')      return cjItems;
+    if (tab === 'brand_monitor') return bmItems;
+    return [...beItems, ...cjItems, ...bmItems].sort((a, b) =>
       (b.updated_at || '').localeCompare(a.updated_at || '')
     );
   })();
@@ -575,8 +732,8 @@ const UnifiedShowcasePage = () => {
               maxWidth: 580, margin: '32px 0 0',
               fontFamily: 'IBM Plex Sans Thai, sans-serif',
             }}>
-              งานวิจัยจริงจากนักศึกษา <strong style={{ color: '#0A0A0A' }}>SWU Marketing</strong> —
-              Brand Equity surveys, Conjoint Analysis experiments — เปิดให้คนทั่วไปดูได้ ไม่ต้อง login
+              คลังวิจัยแบรนด์ไทยจากนักศึกษา <strong style={{ color: '#0A0A0A' }}>SWU Marketing</strong> —
+              วัดคุณค่าแบรนด์ (Brand Equity), ส่องภาพลักษณ์แบรนด์ 36 หมวดจาก Secondary Data (Brand Image Monitor) และ Conjoint Analysis — เปิดให้ดูฟรี ไม่ต้อง login
             </p>
             <div style={{ marginTop: 32, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <button
@@ -596,6 +753,22 @@ const UnifiedShowcasePage = () => {
               >
                 ⤴ Share this page
               </button>
+              <Link
+                to="/brand-monitor"
+                data-testid="showcase-open-brand-monitor"
+                style={{
+                  padding: '13px 22px', fontSize: 11, fontWeight: 700,
+                  fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.18em',
+                  background: '#1D4ED8', color: '#FFFFFF',
+                  border: '1px solid #1D4ED8',
+                  textDecoration: 'none', transition: 'all 200ms ease',
+                  textTransform: 'uppercase',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = '#1E40AF'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = '#1D4ED8'; }}
+              >
+                Brand Monitor Radar →
+              </Link>
               <Link
                 to="/"
                 style={{
@@ -664,7 +837,6 @@ const UnifiedShowcasePage = () => {
           <EditorPickHero
             pick={landing.showcase_editor_pick}
             study={pickStudy}
-            onOpen={() => open(pickStudy)}
           />
         )}
 
@@ -687,7 +859,164 @@ const UnifiedShowcasePage = () => {
               </h2>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 16 }}>
-              {featured.map(t => <FeaturedTopicCard key={t.topic} topic={t} onOpen={open}/>)}
+              {featured.map(t => <FeaturedTopicCard key={t.topic} topic={t}/>)}
+            </div>
+          </section>
+        )}
+
+        {/* ═══════════════════════════════════════════════════════════════ */}
+        {/* BRAND MONITOR — LIVE SECONDARY DATA RADAR                        */}
+        {/* ═══════════════════════════════════════════════════════════════ */}
+        {bmItems.length > 0 && (
+          <section data-testid="showcase-brand-monitor-section" style={{ marginTop: featured.length > 0 ? 72 : 56 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end',
+                          flexWrap: 'wrap', gap: 16, marginBottom: 24,
+                          borderBottom: '1px solid rgba(10,10,10,0.15)', paddingBottom: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, flexWrap: 'wrap' }}>
+                <div style={{ fontSize: 11, fontFamily: 'JetBrains Mono', letterSpacing: '0.20em',
+                               color: '#1D4ED8', fontWeight: 700 }}>
+                  §{featured.length > 0 ? '02' : '01'} · LIVE BRAND RADAR
+                </div>
+                <h2 style={{ fontFamily: 'IBM Plex Serif, serif', fontSize: 'clamp(24px, 3vw, 36px)',
+                             fontWeight: 500, margin: 0, letterSpacing: '-0.02em', lineHeight: 1.1 }}>
+                  Brand Image Monitor <em>(Secondary Data)</em>
+                </h2>
+              </div>
+              <Link
+                to="/brand-monitor"
+                style={{
+                  padding: '10px 18px', fontSize: 10.5, fontWeight: 700,
+                  fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em',
+                  background: '#1D4ED8', color: '#FFFFFF', textDecoration: 'none',
+                  textTransform: 'uppercase', transition: 'all 200ms ease',
+                }}
+              >
+                เปิด Brand Monitor เต็มรูปแบบ →
+              </Link>
+            </div>
+
+            {bmGroups.length > 0 && (
+              <div
+                data-testid="showcase-bm-groups"
+                style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 20, alignItems: 'center' }}
+              >
+                {[
+                  { key: 'featured', label: `ยอดนิยม (${bmItems.filter((x) => x.featured).length || Math.min(8, bmItems.length)})` },
+                  ...bmGroups.map((g) => ({
+                    key: g.key,
+                    label: `${g.label} (${bmItems.filter((x) => x.group === g.key).length})`,
+                  })),
+                  { key: 'all', label: `ทั้งหมด (${bmItems.length})` },
+                ].map((tabItem) => {
+                  const active = bmGroup === tabItem.key;
+                  return (
+                    <button
+                      key={tabItem.key}
+                      type="button"
+                      data-testid={`showcase-bm-group-${tabItem.key}`}
+                      onClick={() => setBmGroup(tabItem.key)}
+                      style={{
+                        padding: '6px 12px',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        fontFamily: 'IBM Plex Sans Thai, sans-serif',
+                        border: active ? '1px solid #1D4ED8' : '1px solid rgba(10,10,10,0.18)',
+                        background: active ? '#1D4ED8' : '#FFFFFF',
+                        color: active ? '#FFFFFF' : '#27272A',
+                        cursor: 'pointer',
+                        transition: 'all 180ms ease',
+                      }}
+                    >
+                      {tabItem.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div style={{
+              display: 'grid', gap: 16,
+              gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+            }}>
+              {visibleBmItems.map((it) => (
+                <Link
+                  key={it.slug || it.id}
+                  to={getStudyHref(it)}
+                  data-testid={`showcase-bm-card-${it.slug || it.id}`}
+                  className="group"
+                  style={{
+                    textAlign: 'left', cursor: 'pointer', background: '#FFFFFF',
+                    border: '1px solid rgba(10,10,10,0.15)', padding: 0,
+                    display: 'flex', flexDirection: 'column',
+                    textDecoration: 'none', color: 'inherit',
+                    transition: 'all 280ms cubic-bezier(.2,.8,.2,1)',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-3px)';
+                    e.currentTarget.style.boxShadow = '0 12px 32px rgba(29,78,216,0.10)';
+                    e.currentTarget.style.borderColor = '#1D4ED8';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'none';
+                    e.currentTarget.style.boxShadow = 'none';
+                    e.currentTarget.style.borderColor = 'rgba(10,10,10,0.15)';
+                  }}
+                >
+                  <div style={{ height: 3, background: '#1D4ED8' }}/>
+                  <div style={{ padding: '20px 20px 16px', display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <MethodTag method="brand_monitor" short="BM"/>
+                      {it.leader?.name && (
+                        <span style={{
+                          fontSize: 10, fontFamily: 'JetBrains Mono, monospace',
+                          color: '#0E5538', background: 'rgba(14,85,56,0.08)',
+                          padding: '3px 8px', fontWeight: 700,
+                        }}>
+                          LEADER · {it.leader.name} ({it.leader.score})
+                        </span>
+                      )}
+                    </div>
+                    <h3 style={{
+                      fontFamily: 'IBM Plex Serif, serif', fontSize: 20, fontWeight: 500,
+                      margin: 0, lineHeight: 1.2, color: '#0A0A0A',
+                    }}>
+                      {it.topic}
+                    </h3>
+                    <p style={{ margin: 0, fontSize: 12.5, color: '#4A4A4A', lineHeight: 1.5, flex: 1 }}>
+                      {it.description}
+                    </p>
+                    {it.brand_names?.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 4 }}>
+                        {it.brand_names.slice(0, 4).map((bn) => (
+                          <span key={bn} style={{
+                            fontSize: 10, padding: '2px 7px',
+                            background: '#F4F4F5', color: '#27272A',
+                            fontFamily: 'IBM Plex Sans Thai, sans-serif',
+                          }}>
+                            {bn}
+                          </span>
+                        ))}
+                        {it.brands_count > 4 && (
+                          <span style={{ fontSize: 10, padding: '2px 6px', color: '#71717A', fontFamily: 'JetBrains Mono' }}>
+                            +{it.brands_count - 4}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{
+                    padding: '12px 20px', borderTop: '1px solid rgba(10,10,10,0.10)',
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                    fontSize: 10, color: '#1D4ED8', fontWeight: 700,
+                    fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.14em',
+                  }}>
+                    <span>{it.brands_count || 0} BRANDS TRACKED</span>
+                    <span className="group-hover:translate-x-1" style={{ transition: 'transform 220ms ease' }}>
+                      OPEN RADAR →
+                    </span>
+                  </div>
+                </Link>
+              ))}
             </div>
           </section>
         )}
@@ -695,32 +1024,33 @@ const UnifiedShowcasePage = () => {
         {/* ═══════════════════════════════════════════════════════════════ */}
         {/* STUDY GRID                                                       */}
         {/* ═══════════════════════════════════════════════════════════════ */}
-        <section style={{ marginTop: featured.length > 0 ? 72 : 56 }}>
+        <section style={{ marginTop: 72 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end',
                         flexWrap: 'wrap', gap: 16, marginBottom: 28,
                         borderBottom: '1px solid rgba(10,10,10,0.15)', paddingBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, flexWrap: 'wrap' }}>
               <div style={{ fontSize: 11, fontFamily: 'JetBrains Mono', letterSpacing: '0.20em',
                              color: '#0A0A0A', fontWeight: 700 }}>
-                §{featured.length > 0 ? '02' : '01'} · CATALOG
+                §0{1 + (featured.length > 0 ? 1 : 0) + (bmItems.length > 0 ? 1 : 0)} · CATALOG
               </div>
               <h2 style={{ fontFamily: 'IBM Plex Serif, serif', fontSize: 'clamp(24px, 3vw, 36px)',
                            fontWeight: 500, margin: 0, letterSpacing: '-0.02em', lineHeight: 1.1 }}>
                 งานวิจัยทั้งหมด
               </h2>
             </div>
-            <div style={{ display: 'flex', gap: 0, border: '1px solid rgba(10,10,10,0.15)' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 0, border: '1px solid rgba(10,10,10,0.15)' }}>
               {[
-                { id: 'all',          label: `ALL · ${beItems.length + cjItems.length}` },
-                { id: 'brand_equity', label: `BE · ${beItems.length}` },
-                { id: 'conjoint',     label: `CJ · ${cjItems.length}` },
+                { id: 'all',           label: `ALL · ${beItems.length + cjItems.length + bmItems.length}` },
+                { id: 'brand_equity',  label: `BE · ${beItems.length}` },
+                { id: 'conjoint',      label: `CJ · ${cjItems.length}` },
+                { id: 'brand_monitor', label: `BM · ${bmItems.length}` },
               ].map((t) => (
                 <button
                   key={t.id}
                   data-testid={`showcase-tab-${t.id}`}
                   onClick={() => setTab(t.id)}
                   style={{
-                    padding: '11px 18px', fontSize: 10.5, fontWeight: 700,
+                    padding: '11px 16px', fontSize: 10.5, fontWeight: 700,
                     fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.16em',
                     background: tab === t.id ? '#0A0A0A' : 'transparent',
                     color: tab === t.id ? '#FAFAFA' : '#4A4A4A',
@@ -747,13 +1077,101 @@ const UnifiedShowcasePage = () => {
               gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
             }}>
               {filteredCombined.map(it => (
-                <ShowcaseCard key={`${it.method}-${it.id}`} item={it} onOpen={() => open(it)}/>
+                <ShowcaseCard key={`${it.method}-${it.id}`} item={it}/>
               ))}
             </div>
           )}
         </section>
 
         <MethodsPrimer />
+
+        {/* ═══════════════════════════════════════════════════════════════ */}
+        {/* BRAND RESEARCH FAQ & RELATED GUIDES                             */}
+        {/* ═══════════════════════════════════════════════════════════════ */}
+        <section
+          data-testid="showcase-brand-faq"
+          style={{
+            marginTop: 56, padding: '48px 32px',
+            background: '#FAFAFA', border: '1px solid rgba(10,10,10,0.15)',
+          }}
+        >
+          <div style={{
+            display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end',
+            flexWrap: 'wrap', gap: 16, marginBottom: 28,
+            borderBottom: '1px solid rgba(10,10,10,0.12)', paddingBottom: 16,
+          }}>
+            <div>
+              <div style={{
+                fontSize: 10.5, fontFamily: 'JetBrains Mono, monospace',
+                letterSpacing: '0.18em', color: '#0E5538', fontWeight: 700, marginBottom: 6,
+              }}>
+                BRAND RESEARCH FAQ & GUIDES
+              </div>
+              <h2 style={{
+                fontFamily: 'IBM Plex Serif, serif', fontSize: 'clamp(22px, 2.8vw, 32px)',
+                fontWeight: 500, margin: 0, letterSpacing: '-0.02em', lineHeight: 1.15,
+              }}>
+                คำถามยอดนิยมเรื่องการวิจัยแบรนด์และวัดภาพลักษณ์แบรนด์ไทย
+              </h2>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {[
+                { label: 'Brand Monitor (36 หมวด)', to: '/brand-monitor' },
+                { label: 'สร้างแบบสำรวจ Brand Equity', to: '/brand-equity' },
+                { label: 'ทฤษฎี Brand Equity', to: '/learn/brand-equity' },
+                { label: 'สร้างแบรนด์ SME งบจำกัด', to: '/learn/sme-brand-building' },
+              ].map((lnk) => (
+                <Link
+                  key={lnk.to}
+                  to={lnk.to}
+                  style={{
+                    padding: '8px 13px', fontSize: 11.5, fontWeight: 600,
+                    fontFamily: 'IBM Plex Sans Thai, sans-serif',
+                    background: '#FFFFFF', color: '#0A0A0A',
+                    border: '1px solid rgba(10,10,10,0.20)', textDecoration: 'none',
+                  }}
+                >
+                  {lnk.label} →
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div style={{
+            display: 'grid', gap: 16,
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+          }}>
+            {SHOWCASE_BRAND_FAQ.map((f, idx) => (
+              <div
+                key={idx}
+                style={{
+                  background: '#FFFFFF', border: '1px solid rgba(10,10,10,0.12)',
+                  padding: '22px 22px',
+                }}
+              >
+                <div style={{
+                  fontSize: 10, fontFamily: 'JetBrains Mono, monospace',
+                  letterSpacing: '0.14em', color: '#8A8A8A', marginBottom: 8,
+                }}>
+                  Q0{idx + 1}
+                </div>
+                <h3 style={{
+                  margin: '0 0 10px', fontSize: 16, fontWeight: 600,
+                  lineHeight: 1.4, color: '#0A0A0A',
+                  fontFamily: 'IBM Plex Sans Thai, sans-serif',
+                }}>
+                  {f.q}
+                </h3>
+                <p style={{
+                  margin: 0, fontSize: 13.5, lineHeight: 1.65, color: '#4A4A4A',
+                  fontFamily: 'IBM Plex Sans Thai, sans-serif',
+                }}>
+                  {f.a}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
 
         <footer style={{
           padding: '40px 0', marginTop: 40,

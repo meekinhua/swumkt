@@ -119,6 +119,8 @@ POST_FIELDS = (
     "cover_image", "cover_caption", "read_min", "tags", "source_refs",
     "media", "status", "pinned_to_home", "pinned_order", "cta_url",
     "hero_title_lines", "hero_accent_idx", "type",
+    "track", "video_url", "video_duration", "related_tool",
+    "seo_title", "seo_description", "seo_keywords",
     "author_faculty_ids", "author_name",
 )
 
@@ -637,13 +639,202 @@ def cmd_text_unset(api: Api, a) -> int:
 
 
 def cmd_post_list(api: Api, a) -> int:
-    rows = api.get(f"/cms/posts/public?limit={a.limit}").get("items", [])
+    qs = f"/cms/posts/public?limit={a.limit}"
+    if getattr(a, "type", None):
+        qs += f"&type={a.type}"
+    if getattr(a, "track", None):
+        qs += f"&track={a.track}"
+    rows = api.get(qs).get("items", [])
+    if a.json:
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        return 0
     if not rows:
         print("(no published posts)"); return 0
     print(f"{'id':38} {'type':13} {'published':12} title")
     for p in rows:
         print(f"{p.get('id',''):38} {p.get('type',''):13} "
               f"{str(p.get('published_at',''))[:10]:12} {p.get('title','')[:60]}")
+    return 0
+
+
+def cmd_post_get(api: Api, a) -> int:
+    target = a.target.strip()
+    doc = None
+    # Try slug endpoint first (works without auth for published posts), then admin post id
+    r = api.req("GET", f"/cms/posts/public/by-slug/{_safe_id(target, 'slug or id')}")
+    if r.status_code == 200:
+        doc = r.json()
+    elif api.token:
+        r2 = api.req("GET", f"/cms/posts/{_safe_id(target, 'post id')}")
+        if r2.status_code == 200:
+            doc = r2.json()
+        else:
+            r2.raise_for_status()
+    else:
+        r.raise_for_status()
+
+    if a.json:
+        print(json.dumps(doc, ensure_ascii=False, indent=2))
+        return 0
+    for k in ("id", "type", "status", "slug", "title", "category", "track",
+              "video_url", "video_duration", "related_tool",
+              "seo_title", "seo_description", "seo_keywords", "excerpt", "published_at"):
+        if doc.get(k) not in (None, "", []):
+            print(f"{k:16}: {doc.get(k)}")
+    print(f"body_md         : {len(doc.get('body_md') or '')} chars")
+    return 0
+
+
+def cmd_post_create(api: Api, a) -> int:
+    body_md = a.body or ""
+    if a.body_file:
+        body_md = Path(a.body_file).read_text(encoding="utf-8")
+    payload: Dict[str, Any] = {
+        "title": a.title,
+        "type": a.type,
+        "category": a.category,
+        "excerpt": a.excerpt or "",
+        "body_md": body_md,
+        "status": "published" if a.publish else "draft",
+    }
+    for opt in ("slug", "track", "video_url", "video_duration", "related_tool",
+                "seo_title", "seo_description"):
+        val = getattr(a, opt, None)
+        if val is not None:
+            payload[opt] = val
+    if a.seo_keywords:
+        payload["seo_keywords"] = [k.strip() for k in a.seo_keywords.split(",") if k.strip()]
+
+    r = api.req("POST", "/cms/posts", json=payload)
+    r.raise_for_status()
+    created = r.json()
+    if a.publish and created.get("status") != "published":
+        r2 = api.req("PUT", f"/cms/posts/{created['id']}", json={"status": "published"})
+        r2.raise_for_status()
+        created = r2.json()
+    if a.json:
+        print(json.dumps(created, ensure_ascii=False, indent=2))
+        return 0
+    print(f"created {created.get('id')} [{created.get('type')}/{created.get('status')}] "
+          f"slug={created.get('slug')} url=/learn/{created.get('slug')}")
+    return 0
+
+
+def cmd_seo_get(api: Api, a) -> int:
+    doc = api.get("/cms/seo")
+    target = getattr(a, "target", "all") or "all"
+    if target in ("home", "learn", "videos", "brand_monitor", "if_layoff"):
+        view = (doc.get("pages") or {}).get(target, {})
+    elif target == "posts":
+        view = doc.get("posts", [])
+    elif target == "site":
+        view = doc.get("site", {})
+    else:
+        view = doc
+
+    if a.json:
+        print(json.dumps(view, ensure_ascii=False, indent=2))
+        return 0
+    if target == "all":
+        print(f"=== Site Brand ({api.base}) ===")
+        for k, v in (doc.get("site") or {}).items():
+            print(f"  {k:12}: {v}")
+        for pk, pv in (doc.get("pages") or {}).items():
+            print(f"\n=== Page: {pk} ({pv.get('path','')}) ===")
+            print(f"  title       : {pv.get('title','')}")
+            print(f"  description : {pv.get('description','')}")
+            print(f"  ogImage     : {pv.get('ogImage','')}")
+        print(f"\n=== Published Marketing Posts/Videos SEO ({len(doc.get('posts') or [])}) ===")
+        for p in (doc.get("posts") or []):
+            mark = "override" if p.get("seo_title") or p.get("seo_description") else "default"
+            eff = p.get("seo_title") or p.get("title") or ""
+            print(f"  [{p.get('type',''):7}] /learn/{p.get('slug',''):30} ({mark}) {eff[:50]}")
+    else:
+        print(json.dumps(view, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_seo_set(api: Api, a) -> int:
+    page = a.page
+    field = a.field
+    val = a.value
+    allowed = {
+        "home": ("title", "description", "ogImage"),
+        "learn": ("title", "description", "ogImage"),
+        "videos": ("title", "description", "ogImage"),
+        "brand_monitor": ("title", "description", "ogImage"),
+        "if_layoff": ("title", "description", "ogImage"),
+        "site": ("siteName", "orgName", "orgNameEn"),
+    }
+    if field not in allowed[page]:
+        raise SystemExit(f"invalid field {field!r} for {page}; allowed: {', '.join(allowed[page])}")
+    r = api.req("PATCH", "/cms/settings", json={"seo": {page: {field: val}}})
+    r.raise_for_status()
+    if a.json:
+        print(json.dumps(r.json(), ensure_ascii=False, indent=2))
+        return 0
+    print(f"seo.{page}.{field} updated (live, no deploy needed)")
+    return 0
+
+
+def cmd_seo_unset(api: Api, a) -> int:
+    path = f"seo.{a.page}.{a.field}" if a.field else f"seo.{a.page}"
+    r = api.req("DELETE", "/cms/settings", params={"path": path})
+    r.raise_for_status()
+    if a.json:
+        print(json.dumps(r.json(), ensure_ascii=False, indent=2))
+        return 0
+    print(f"{path} reset to built-in default")
+    return 0
+
+
+def cmd_layoff_leads(api: Api, a) -> int:
+    qs = "/layoff-portal/leads"
+    if getattr(a, "status", None):
+        qs += f"?status={a.status}"
+    doc = api.get(qs)
+    rows = doc.get("items") or []
+    if a.json:
+        print(json.dumps(doc, ensure_ascii=False, indent=2))
+        return 0
+    if not rows:
+        print("(no leads yet)")
+        return 0
+    print(f"{'id':36} {'status':10} {'date':10} {'name':20} {'goal':14} service")
+    for r in rows:
+        print(f"{r.get('id',''):36} {r.get('status',''):10} {str(r.get('created_at',''))[:10]:10} "
+              f"{r.get('name','')[:19]:20} {r.get('goal_path','')[:13]:14} {r.get('interested_service','')[:30]}")
+    return 0
+
+
+def cmd_layoff_services(api: Api, a) -> int:
+    cfg = api.get("/layoff-portal/config")
+    svcs = cfg.get("services") or []
+    if a.json:
+        print(json.dumps(svcs, ensure_ascii=False, indent=2))
+        return 0
+    for s in svcs:
+        print(f"[{s.get('status','open'):8}] {s.get('id',''):28} {s.get('title','')[:45]} | {s.get('price_label','')}")
+    return 0
+
+
+def cmd_layoff_add_service(api: Api, a) -> int:
+    cfg = api.get("/layoff-portal/config")
+    svcs = [s for s in (cfg.get("services") or []) if s.get("id") != a.id]
+    svcs.append({
+        "id": a.id,
+        "badge": a.badge,
+        "title": a.title,
+        "desc": a.desc,
+        "price_label": a.price or "",
+        "status": a.status,
+        "cta_label": a.cta_label,
+        "cta_action": "link" if a.cta_url and not a.cta_url.startswith("#") else "lead",
+        "cta_url": a.cta_url or "#layoff-lead-form",
+    })
+    r = api.req("PUT", "/layoff-portal/config", json={"services": svcs})
+    r.raise_for_status()
+    print(f"updated layoff-portal service '{a.id}' (total={len(r.json().get('services') or [])})")
     return 0
 
 
@@ -1469,13 +1660,51 @@ def main(argv: Optional[List[str]] = None) -> int:
     post = sub.add_parser("post", help="articles and announcements").add_subparsers(
         dest="sub", required=True)
     pl = post.add_parser("list", parents=[common]); pl.add_argument("--limit", type=int, default=50)
+    pl.add_argument("--type", help="filter by type e.g. article, video, article,video")
+    pl.add_argument("--track", choices=("academic", "practical", "both"))
     pl.set_defaults(fn=cmd_post_list, needs_auth=False)
+    pg = post.add_parser("get", help="fetch a post or video by slug or id", parents=[common])
+    pg.add_argument("target", help="post slug or UUID")
+    pg.set_defaults(fn=cmd_post_get, needs_auth=False)
+    pc = post.add_parser("create", help="create an article or marketing video post", parents=[common])
+    pc.add_argument("--title", required=True)
+    pc.add_argument("--type", default="article", choices=("article", "video", "insight", "case_story", "announcement"))
+    pc.add_argument("--slug")
+    pc.add_argument("--category", default="Brand Strategy")
+    pc.add_argument("--track", choices=("academic", "practical", "both"))
+    pc.add_argument("--video-url", dest="video_url")
+    pc.add_argument("--video-duration", dest="video_duration")
+    pc.add_argument("--related-tool", dest="related_tool", choices=("brand_equity", "conjoint", "cjm", "value_lab"))
+    pc.add_argument("--excerpt", default="")
+    pc.add_argument("--body", help="inline markdown body")
+    pc.add_argument("--body-file", dest="body_file", help="path to markdown file for body_md")
+    pc.add_argument("--seo-title", dest="seo_title")
+    pc.add_argument("--seo-description", dest="seo_description")
+    pc.add_argument("--seo-keywords", dest="seo_keywords", help="comma-separated SEO keywords")
+    pc.add_argument("--publish", action="store_true", help="publish immediately instead of draft")
+    pc.set_defaults(fn=cmd_post_create, needs_auth=True)
     ps = post.add_parser("set", parents=[common]); ps.add_argument("id"); ps.add_argument("field")
     ps.add_argument("value"); ps.set_defaults(fn=cmd_post_set, needs_auth=True)
     pp = post.add_parser("publish", parents=[common]); pp.add_argument("id")
     pp.set_defaults(fn=lambda api, a: cmd_post_status(api, a, "published"), needs_auth=True)
     pu = post.add_parser("unpublish", parents=[common]); pu.add_argument("id")
     pu.set_defaults(fn=lambda api, a: cmd_post_status(api, a, "draft"), needs_auth=True)
+
+    seo = sub.add_parser("seo", help="live SEO metadata (no redeploy required)").add_subparsers(
+        dest="sub", required=True)
+    sg = seo.add_parser("get", help="show effective live SEO for pages & posts", parents=[common])
+    sg.add_argument("target", nargs="?", default="all",
+                    choices=("all", "home", "learn", "videos", "brand_monitor", "if_layoff", "posts", "site"))
+    sg.set_defaults(fn=cmd_seo_get, needs_auth=False)
+    ss = seo.add_parser("set", help="override live SEO title/description/ogImage", parents=[common])
+    ss.add_argument("page", choices=("home", "learn", "videos", "brand_monitor", "if_layoff", "site"))
+    ss.add_argument("field", help="title|description|ogImage (or siteName|orgName|orgNameEn for site)")
+    ss.add_argument("value")
+    ss.set_defaults(fn=cmd_seo_set, needs_auth=True)
+    su = seo.add_parser("unset", help="reset a live SEO override back to default", parents=[common])
+    su.add_argument("page", choices=("home", "learn", "videos", "brand_monitor", "if_layoff", "site"))
+    su.add_argument("field", nargs="?")
+    su.set_defaults(fn=cmd_seo_unset, needs_auth=True)
 
     undo = sub.add_parser("undo", help="revision history").add_subparsers(
         dest="sub", required=True)
@@ -1571,6 +1800,24 @@ def main(argv: Optional[List[str]] = None) -> int:
     x.add_argument("--body", help="extra JSON (or @file), e.g. '{\"method\":\"mnl\"}'")
     x.add_argument("--query", action="append", help="key=value (repeatable)")
     x.set_defaults(fn=cmd_research_import, needs_auth=True)
+
+    lo = sub.add_parser("layoff", help="career-transition portal (/if-layoff) services & leads").add_subparsers(
+        dest="sub", required=True)
+    x = lo.add_parser("leads", parents=[common], help="list leads submitted from /if-layoff")
+    x.add_argument("--status", choices=("new", "contacted", "converted", "archived"))
+    x.set_defaults(fn=cmd_layoff_leads, needs_auth=True)
+    x = lo.add_parser("services", parents=[common], help="list active service offerings on /if-layoff")
+    x.set_defaults(fn=cmd_layoff_services, needs_auth=False)
+    x = lo.add_parser("add-service", parents=[common], help="add or update a service card on /if-layoff")
+    x.add_argument("--id", required=True)
+    x.add_argument("--title", required=True)
+    x.add_argument("--desc", default="")
+    x.add_argument("--badge", default="SERVICE")
+    x.add_argument("--price", default="")
+    x.add_argument("--status", default="open", choices=("open", "waitlist", "free"))
+    x.add_argument("--cta-label", dest="cta_label", default="สนใจบริการนี้ →")
+    x.add_argument("--cta-url", dest="cta_url", default="#layoff-lead-form")
+    x.set_defaults(fn=cmd_layoff_add_service, needs_auth=True)
 
     a = p.parse_args(argv)
     api = Api(a.api, token)

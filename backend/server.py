@@ -8187,14 +8187,62 @@ async def _unified_showcase_index_cached():
         reverse=True,
     )
 
+    # Brand Image Monitor (Secondary Data industries + latest cached snapshot summary)
+    from lib.tsa_industries_seed import TSA_GROUPS, TSA_INDUSTRIES
+    bm_raw = await db.brand_monitor_industries.find(
+        {"active": {"$ne": False}},
+        {"_id": 0},
+    ).sort("sort_order", 1).to_list(100)
+    if not bm_raw:
+        bm_raw = [dict(ind) for ind in TSA_INDUSTRIES if ind.get("active", True)]
+
+    bm_items = []
+    for ind in bm_raw:
+        slug = (ind.get("slug") or "").strip()
+        if not slug:
+            continue
+        snap = await db.brand_monitor_snapshots.find_one(
+            {"industry_slug": slug},
+            {"_id": 0, "id": 1, "industry_slug": 1, "collected_at": 1, "summary": 1, "brands.key": 1},
+            sort=[("collected_at", -1)],
+        )
+        brands_cfg = ind.get("brands") or []
+        leader = ((snap or {}).get("summary") or {}).get("leader")
+        collected_at = (snap or {}).get("collected_at")
+        bm_items.append({
+            "method": "brand_monitor",
+            "id": slug,
+            "slug": slug,
+            "group": ind.get("group") or "other",
+            "featured": bool(ind.get("featured", False)),
+            "topic": ind.get("name") or slug,
+            "title": ind.get("name_en") or ind.get("name"),
+            "description": (ind.get("description") or "")[:200],
+            "category": "Secondary Data · Live Radar",
+            "logo_url": None,
+            "brands_count": len(brands_cfg),
+            "brand_names": [b.get("short_name") or b.get("name") for b in brands_cfg[:5]],
+            "leader": leader,
+            "collected_at": collected_at,
+            "ready": bool(snap),
+            "created_at": ind.get("created_at"),
+            "updated_at": collected_at or ind.get("updated_at"),
+            "url": f"/brand-monitor?industry={slug}",
+            "method_label": "Brand Monitor",
+            "method_short": "BM",
+        })
+
     total_be_responses = sum(s.get("response_count", 0) for s in be_items)
     return {
         "featured_topics": featured,
         "brand_equity": be_items,
         "conjoint": cj_items,
+        "brand_monitor": bm_items,
+        "brand_monitor_groups": TSA_GROUPS,
         "totals": {
             "brand_equity": len(be_items),
             "conjoint": len(cj_items),
+            "brand_monitor": len(bm_items),
             "responses": total_be_responses,
             "topics": len({topic_key(s["topic"]) for s in be_items + cj_items}),
         },
@@ -8428,6 +8476,21 @@ from routes.dorm import get_dorm_routes
 
 api_router.include_router(get_dorm_routes(db, get_current_user, get_current_user_optional))
 
+# ============ BRAND IMAGE MONITOR — Secondary-data peer comparison ============
+from routes.brand_monitor import (
+    get_brand_monitor_routes,
+    seed_brand_monitor_industries,
+    start_brand_monitor_scheduler,
+    stop_brand_monitor_scheduler,
+)
+
+api_router.include_router(get_brand_monitor_routes(db, get_current_user, get_current_user_optional))
+
+# ============ LAYOFF & CAREER-TRANSITION PORTAL ("สมมุติว่าโดน layoff") ============
+from routes.layoff_portal import get_layoff_portal_routes, seed_layoff_portal_posts
+
+api_router.include_router(get_layoff_portal_routes(db, get_current_user, get_current_user_optional))
+
 app.include_router(api_router)
 
 # ============ YOLO Detect — on-device PWA served as a sub-app at /api/yolo ============
@@ -8643,6 +8706,30 @@ async def startup_db_client():
     except Exception as e:
         logging.warning(f"[BE-MIGRATE] Skipped startup migration: {e}")
 
+    try:
+        from routes.cms import seed_marketing_hub_posts
+        res = await seed_marketing_hub_posts(db)
+        if res.get("inserted") or res.get("updated"):
+            logging.info(f"[CMS-SEED] Marketing hub sync: {res}")
+    except Exception as e:
+        logging.warning(f"[CMS-SEED] Skipped startup marketing hub seed: {e}")
+
+    try:
+        bm_res = await seed_brand_monitor_industries(db)
+        if bm_res.get("inserted"):
+            logging.info(f"[BRAND-MONITOR] Seeded flagship industries: {bm_res}")
+        start_brand_monitor_scheduler(db)
+    except Exception as e:
+        logging.warning(f"[BRAND-MONITOR] Skipped startup seed/scheduler: {e}")
+
+    try:
+        lo_res = await seed_layoff_portal_posts(db)
+        if lo_res.get("inserted") or lo_res.get("updated"):
+            logging.info(f"[LAYOFF-PORTAL] Seeded starter articles: {lo_res}")
+    except Exception as e:
+        logging.warning(f"[LAYOFF-PORTAL] Skipped startup seed: {e}")
+
 @app.on_event("shutdown")
 async def shutdown_db_client():
+    stop_brand_monitor_scheduler()
     client.close()

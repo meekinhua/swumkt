@@ -21,6 +21,7 @@ const CmsEditorPage = () => {
     tags: [], source_refs: [], status: 'draft',
     media: [], pinned_to_home: false, pinned_order: 0, cta_url: '',
     hero_title_lines: ['', ''], hero_accent_idx: 1,
+    seo_title: '', seo_description: '', seo_keywords: [],
   });
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState({ text: false, image: false, summary: false, translate: false });
@@ -303,13 +304,26 @@ const CmsEditorPage = () => {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
               <SelectField label="ประเภท" value={post.type} testid="cms-input-type"
                            on={v => setPost({...post, type: v})}
-                           options={[['article','บทความ'],['insight','Insight'],['case_story','Case Story'],['announcement','📣 ประชาสัมพันธ์']]}/>
+                           options={[['article','บทความ'],['video','🎬 วิดีโอสอนการตลาด'],['insight','Insight'],['case_story','Case Story'],['announcement','📣 ประชาสัมพันธ์']]}/>
               <Field label="Category" value={post.category} testid="cms-input-category"
                      on={v => setPost({...post, category: v})}/>
               <Field label="Slug (auto)" value={post.slug || ''} testid="cms-input-slug"
                      on={v => setPost({...post, slug: v})}/>
               <Field label="Read min" value={post.read_min} testid="cms-input-readmin"
                      type="number" on={v => setPost({...post, read_min: parseInt(v) || 5})}/>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mt-3 pt-3 border-t border-neutral-100">
+              <SelectField label="สายเนื้อหา (Track)" value={post.track || ''} testid="cms-input-track"
+                           on={v => setPost({...post, track: v || null})}
+                           options={[['','อัตโนมัติ'],['academic','วิชาการ (Academic)'],['practical','ผู้ประกอบการ (SME)'],['both','ทั้งสองสาย (Both)']]}/>
+              <Field label="YouTube URL (ถ้าเป็นวิดีโอ)" value={post.video_url || ''} testid="cms-input-video-url"
+                     on={v => setPost({...post, video_url: v})}/>
+              <Field label="ความยาววิดีโอ (เช่น 15:00)" value={post.video_duration || ''} testid="cms-input-video-duration"
+                     on={v => setPost({...post, video_duration: v})}/>
+              <SelectField label="เครื่องมือแนะนำท้ายบทความ" value={post.related_tool || ''} testid="cms-input-related-tool"
+                           on={v => setPost({...post, related_tool: v || null})}
+                           options={[['','อัตโนมัติตามหัวข้อ'],['brand_equity','Brand Health Check'],['conjoint','Conjoint Analysis'],['cjm','Customer Journey'],['value_lab','Customer Value Lab']]}/>
             </div>
 
             {/* Announcement-specific: pin to home hero */}
@@ -419,6 +433,55 @@ const CmsEditorPage = () => {
               <textarea value={post.excerpt} onChange={e => setPost({...post, excerpt: e.target.value})}
                         rows={2} data-testid="cms-input-excerpt"
                         className="w-full border border-neutral-300 rounded px-3 py-2 text-sm"/>
+            </div>
+
+            <div className="mt-4 pt-4 border-t border-neutral-200 space-y-3" data-testid="cms-seo-override-block">
+              <div className="flex items-center justify-between">
+                <Label>SEO Override (Optional — ปล่อยว่างจะใช้ Title & Excerpt อัตโนมัติ)</Label>
+                <span className="text-[11px] font-mono text-neutral-400">Live · ไม่ต้อง Deploy ใหม่</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <div className="flex justify-between text-[11px] font-mono text-neutral-500 mb-1">
+                    <span>SEO Title Override</span>
+                    <span className={(post.seo_title || '').length > 65 ? 'text-amber-600' : ''}>
+                      {(post.seo_title || '').length}/60
+                    </span>
+                  </div>
+                  <input value={post.seo_title || ''}
+                         onChange={e => setPost({ ...post, seo_title: e.target.value })}
+                         placeholder={post.title ? `Default: ${post.title}` : 'หัวข้อสำหรับ Google Title'}
+                         data-testid="cms-input-seo-title"
+                         className="w-full border border-neutral-300 rounded px-3 py-1.5 text-sm"/>
+                </div>
+                <div>
+                  <div className="text-[11px] font-mono text-neutral-500 mb-1">
+                    SEO Keywords (คั่นด้วยจุลภาค ,)
+                  </div>
+                  <input value={(Array.isArray(post.seo_keywords) ? post.seo_keywords : []).join(', ')}
+                         onChange={e => setPost({
+                           ...post,
+                           seo_keywords: e.target.value.split(',').map(s => s.trim()).filter(Boolean),
+                         })}
+                         placeholder="การตลาด, การตลาดออนไลน์, SME"
+                         data-testid="cms-input-seo-keywords"
+                         className="w-full border border-neutral-300 rounded px-3 py-1.5 text-sm"/>
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between text-[11px] font-mono text-neutral-500 mb-1">
+                  <span>SEO Meta Description Override</span>
+                  <span className={(post.seo_description || '').length > 165 ? 'text-amber-600' : ''}>
+                    {(post.seo_description || '').length}/160
+                  </span>
+                </div>
+                <textarea value={post.seo_description || ''}
+                          onChange={e => setPost({ ...post, seo_description: e.target.value })}
+                          rows={2}
+                          placeholder={post.excerpt ? `Default: ${post.excerpt}` : 'คำอธิบายสำหรับผลค้นหา Google & OpenGraph'}
+                          data-testid="cms-input-seo-description"
+                          className="w-full border border-neutral-300 rounded px-3 py-1.5 text-sm"/>
+              </div>
             </div>
           </Card>
 

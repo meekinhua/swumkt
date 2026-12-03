@@ -304,6 +304,8 @@ def get_content_ops_routes(db, get_current_user, require_admin) -> APIRouter:
         await snapshot("cms_site_settings", "site", _actor(current_user), "settings patch")
         await db.cms_site_settings.replace_one({"key": "site"}, merged, upsert=True)
         invalidate_prefix(SETTINGS_CACHE)
+        invalidate_prefix("get_share_routes.<locals>.")
+        invalidate_prefix("get_cms_routes.<locals>._get_seo_cached")
         return merged
 
     @router.delete("/settings")
@@ -349,6 +351,8 @@ def get_content_ops_routes(db, get_current_user, require_admin) -> APIRouter:
 
         await db.cms_site_settings.replace_one({"key": "site"}, current, upsert=True)
         invalidate_prefix(SETTINGS_CACHE)
+        invalidate_prefix("get_share_routes.<locals>.")
+        invalidate_prefix("get_cms_routes.<locals>._get_seo_cached")
         return {"unset": path}
 
     # ---- landing, partially -----------------------------------------------

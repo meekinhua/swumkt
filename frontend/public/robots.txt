@@ -5,6 +5,8 @@ User-agent: *
 Allow: /
 Allow: /showcase
 Allow: /showcase/
+Allow: /brand-monitor
+Allow: /brand-equity
 Allow: /learn
 Allow: /learn/
 Allow: /about/
@@ -35,6 +37,8 @@ Allow: /api/faculty
 Disallow: /api/faculty/*/contact
 Allow: /api/publications
 Allow: /api/showcase/index
+Allow: /api/brand-monitor/industries
+Allow: /api/brand-monitor/industries/
 Allow: /api/brand-equity/showcase
 Allow: /api/conjoint/showcase
 Allow: /api/conjoint/studies/

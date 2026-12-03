@@ -215,6 +215,24 @@ def _org_ld(origin: str) -> dict:
     }
 
 
+_YT_PAT = re.compile(r"(?:v=|youtu\.be/|shorts/|embed/)([A-Za-z0-9_-]{11})|^([A-Za-z0-9_-]{11})$")
+
+
+def _extract_youtube_id(post: dict) -> Optional[str]:
+    """Pull an 11-char YouTube video id from video_url or media[] items."""
+    candidates = [post.get("video_url")]
+    for m in post.get("media") or []:
+        if isinstance(m, dict) and m.get("kind") == "youtube":
+            candidates.append(m.get("src"))
+    for raw in candidates:
+        if not raw:
+            continue
+        m = _YT_PAT.search(str(raw).strip())
+        if m:
+            return m.group(1) or m.group(2)
+    return None
+
+
 def _article_ld(post: dict, canonical: str, image: str, origin: str) -> dict:
     """Article markup, with a byline whenever the post carries one.
 
@@ -222,11 +240,13 @@ def _article_ld(post: dict, canonical: str, image: str, origin: str) -> dict:
     through names that can be looked up, so the field is emitted whenever the
     data has it rather than being dropped into a generic site credit.
     """
+    title_seo = (post.get("seo_title") or post.get("title") or "")[:110]
+    desc_seo = _truncate(post.get("seo_description") or post.get("excerpt") or "", 300)
     data = {
         "@context": "https://schema.org",
         "@type": "Article",
-        "headline": (post.get("title") or "")[:110],
-        "description": _truncate(post.get("excerpt") or "", 300),
+        "headline": title_seo,
+        "description": desc_seo,
         "mainEntityOfPage": {"@type": "WebPage", "@id": canonical},
         "url": canonical,
         "image": [image] if image else [],
@@ -234,9 +254,23 @@ def _article_ld(post: dict, canonical: str, image: str, origin: str) -> dict:
         "publisher": _org_ld(origin),
         "isAccessibleForFree": True,
     }
+    if post.get("seo_keywords"):
+        data["keywords"] = post["seo_keywords"]
     for src, dst in (("published_at", "datePublished"), ("updated_at", "dateModified")):
         if post.get(src):
             data[dst] = str(post[src])
+    yt_id = _extract_youtube_id(post)
+    if yt_id:
+        thumb = f"https://img.youtube.com/vi/{yt_id}/hqdefault.jpg"
+        data["video"] = {
+            "@type": "VideoObject",
+            "name": data["headline"],
+            "description": data["description"] or data["headline"],
+            "thumbnailUrl": [thumb] + ([image] if image else []),
+            "embedUrl": f"https://www.youtube.com/embed/{yt_id}",
+            "contentUrl": f"https://www.youtube.com/watch?v={yt_id}",
+            **({"uploadDate": str(post.get("published_at") or post.get("created_at"))} if (post.get("published_at") or post.get("created_at")) else {}),
+        }
     faculty_authors = post.get("_faculty_authors") or []
     if faculty_authors:
         # A Person with a stable @id and url is what lets a search engine join
@@ -348,12 +382,16 @@ def get_share_routes(db, brand_aggregate_helper=None):
 
     STATIC_PATHS = [
         ("/", "weekly", "1.0"),
-        ("/showcase", "daily", "0.9"),
+        ("/showcase", "daily", "0.95"),
         ("/learn", "daily", "0.9"),
+        ("/learn/videos", "weekly", "0.9"),
+        ("/learn/marketing", "weekly", "0.95"),
         ("/people", "monthly", "0.9"),
         ("/publications", "weekly", "0.8"),
         ("/about/swu-marketing", "monthly", "0.8"),
         ("/brand-equity", "monthly", "0.7"),
+        ("/brand-monitor", "daily", "0.95"),
+        ("/if-layoff", "weekly", "0.85"),
         ("/market-research/conjoint-analysis", "monthly", "0.7"),
         ("/market-research/customer-journey", "monthly", "0.7"),
     ]
@@ -376,6 +414,7 @@ def get_share_routes(db, brand_aggregate_helper=None):
     @share_router.get("/sitemap.xml")
     async def sitemap_xml(request: Request):
         origin = _request_origin(request)
+        seen_paths = {p for p, _, _ in STATIC_PATHS}
         rows = [_url_entry(origin + p, changefreq=cf, priority=pr)
                 for p, cf, pr in STATIC_PATHS]
 
@@ -386,6 +425,10 @@ def get_share_routes(db, brand_aggregate_helper=None):
         for p in posts:
             if not p.get("slug"):
                 continue
+            rel = f"/learn/{p['slug']}"
+            if rel in seen_paths:
+                continue
+            seen_paths.add(rel)
             rows.append(_url_entry(
                 "%s/learn/%s" % (origin, p["slug"]),
                 lastmod=p.get("updated_at") or p.get("published_at"),
@@ -428,6 +471,29 @@ def get_share_routes(db, brand_aggregate_helper=None):
                 rows.append(_url_entry(f"{origin}/people/{f['slug']}",
                                        lastmod=f.get("updated_at"),
                                        changefreq="monthly", priority="0.8"))
+
+        # Brand Image Monitor 36 industries: direct industry radar landing URLs
+        try:
+            bm_inds = await db.brand_monitor_industries.find(
+                {"active": {"$ne": False}},
+                {"_id": 0, "slug": 1, "last_refreshed_at": 1, "updated_at": 1},
+            ).sort("sort_order", 1).to_list(200)
+        except Exception:
+            bm_inds = []
+        for bm in bm_inds:
+            sl = (bm.get("slug") or "").strip()
+            if not sl:
+                continue
+            rel = f"/brand-monitor?industry={sl}"
+            if rel in seen_paths:
+                continue
+            seen_paths.add(rel)
+            rows.append(_url_entry(
+                f"{origin}{rel}",
+                lastmod=bm.get("last_refreshed_at") or bm.get("updated_at"),
+                changefreq="daily",
+                priority="0.8",
+            ))
 
         body = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                 '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -537,8 +603,9 @@ def get_share_routes(db, brand_aggregate_helper=None):
         if not post:
             raise HTTPException(404, "Article not found")
 
-        title = (post.get("title") or "").strip() or "Knowledge Hub · SWU MKT"
-        excerpt = post.get("excerpt") or ""
+        raw_title = (post.get("title") or "").strip() or "Knowledge Hub · SWU MKT"
+        seo_title = (post.get("seo_title") or "").strip()
+        excerpt = (post.get("seo_description") or post.get("excerpt") or "").strip()
         if not excerpt:
             excerpt = _strip_md(post.get("body_md") or "")
         excerpt = _truncate(excerpt, 240)
@@ -552,15 +619,18 @@ def get_share_routes(db, brand_aggregate_helper=None):
         canonical = f"{origin}/learn/{slug}"
         redirect_url = canonical
 
+        yt_id = _extract_youtube_id(post)
         cover = post.get("cover_image") or ""
         if cover.startswith("http"):
             og_image = cover
         elif cover.startswith("data:image/"):
             og_image = f"{origin}/api/share/og-image/learn/{slug}"
+        elif yt_id:
+            og_image = f"https://img.youtube.com/vi/{yt_id}/hqdefault.jpg"
         else:
             og_image = SWUMKT_LOGO_URL
 
-        title_line = f"{title} · SWU · Marketing Research"
+        title_line = seo_title or f"{raw_title} · SWU · Marketing Research"
         description = _truncate(excerpt, 260)
 
         if post.get("author_faculty_ids"):
@@ -579,9 +649,9 @@ def get_share_routes(db, brand_aggregate_helper=None):
             image_url=og_image,
             og_type="article",
             body_eyebrow=eyebrow,
-            body_h1=title,
+            body_h1=raw_title,
             body_lede=description,
-            cta_label="อ่านบทความเต็ม →",
+            cta_label="ดูวิดีโอและบทเรียนเต็ม →" if (post.get("type") == "video" or yt_id) else "อ่านบทความเต็ม →",
             json_ld=_article_ld(post, canonical, og_image, origin),
         )
 
@@ -696,6 +766,7 @@ def get_share_routes(db, brand_aggregate_helper=None):
     async def _build_showcase_index_og(origin: str) -> str:
         """OG bridge for the unified public showcase landing (`/showcase`).
         Crawlers see rich preview; humans get meta-refreshed to the React page."""
+        from routes.cms import DEFAULT_SEO_PAGES, DEFAULT_SITE_META
         # Aggregate light stats — same filters as /api/showcase/index
         be_count = await db.brand_studies.count_documents(
             {"is_public_showcase": True, "deleted_at": {"$exists": False}}
@@ -703,6 +774,12 @@ def get_share_routes(db, brand_aggregate_helper=None):
         cj_count = await db.conjoint_studies.count_documents(
             {"is_public_result": True, "deleted_at": {"$exists": False}}
         )
+        bm_rows = await db.brand_monitor_industries.find(
+            {"active": {"$ne": False}},
+            {"_id": 0, "slug": 1, "name": 1, "brands": 1},
+        ).sort("sort_order", 1).to_list(100)
+        bm_count = len(bm_rows)
+        bm_brands_count = sum(len(r.get("brands") or []) for r in bm_rows)
         # Total BE responses across public studies
         be_ids_cur = db.brand_studies.find(
             {"is_public_showcase": True, "deleted_at": {"$exists": False}},
@@ -734,33 +811,97 @@ def get_share_routes(db, brand_aggregate_helper=None):
         sample = [t for t in (be_topics + cj_topics) if t][:4]
         sample_str = " · ".join(sample) if sample else ""
 
-        canonical = f"{origin}/api/share/showcase-index"
+        stored = await db.cms_site_settings.find_one({"key": "site"}, {"_id": 0}) or {}
+        seo_over = (stored.get("seo") or {}).get("showcase") or {}
+        defaults = DEFAULT_SEO_PAGES["showcase"]
+        site_over = (stored.get("seo") or {}).get("site") or {}
+        org_name = (site_over.get("orgName") or DEFAULT_SITE_META["orgName"]).strip()
+
+        canonical = f"{origin}/showcase"
         redirect_url = f"{origin}/showcase"
 
-        title = (
-            f"SWU MKT Showcase · {be_count + cj_count} งานวิจัยเปิดสาธารณะ — "
-            f"Brand Equity & Conjoint Analysis"
+        default_title = (
+            f"วิจัยแบรนด์ & ภาพลักษณ์แบรนด์ไทย · {be_count} Brand Equity · "
+            f"{bm_count} หมวด Brand Image Monitor ({bm_brands_count} แบรนด์) | SWU MKT Showcase"
         )
+        title = (seo_over.get("title") or default_title).strip()
         lede_parts = [
-            "งานวิจัยจริงจากนักศึกษา SWU เปิดให้คนทั่วไปดูได้",
-            f"{be_count} Brand Equity · {cj_count} Conjoint · "
+            "คลังวิจัยแบรนด์ไทยเปิดสาธารณะโดยสาขาการตลาด มศว",
+            f"{be_count} Brand Equity · {bm_count} หมวด Brand Image Monitor ({bm_brands_count} แบรนด์ไทย) · {cj_count} Conjoint",
             f"{len(unique_topics)} topics · {total_responses}+ responses",
         ]
         if sample_str:
             lede_parts.append(f"ตัวอย่าง: {sample_str}")
-        description = _truncate(" — ".join(lede_parts), 280)
+        description = _truncate((seo_over.get("description") or " — ".join(lede_parts)).strip(), 280)
+        og_img = (seo_over.get("ogImage") or "").strip() or SWUMKT_LOGO_URL
+
+        json_ld = {
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            "name": title,
+            "description": description,
+            "url": canonical,
+            "inLanguage": "th-TH",
+            "about": ["Brand Equity", "Brand Image", "Brand Image Monitor", "Conjoint Analysis"],
+            "publisher": {**_org_ld(origin), "name": org_name},
+        }
 
         return _build_og_html(
             canonical_url=canonical,
             redirect_url=redirect_url,
             title=title,
             description=description,
-            image_url=SWUMKT_LOGO_URL,
+            image_url=og_img,
             og_type="website",
-            body_eyebrow="PUBLIC RESEARCH SHOWCASE · OPEN ACCESS",
-            body_h1="Marketing research, publicly visible.",
+            body_eyebrow=defaults["eyebrow"],
+            body_h1="Marketing & brand research, publicly visible.",
             body_lede=description,
             cta_label="เข้าดู Showcase →",
+            json_ld=json_ld,
+        )
+
+    @share_router.get("/page/{page_key}", response_class=HTMLResponse)
+    async def share_page(page_key: str, request: Request):
+        if page_key not in ("home", "learn", "videos", "showcase", "brand_monitor", "if_layoff"):
+            raise HTTPException(404, "Unknown share page")
+        origin = _request_origin(request)
+        return HTMLResponse(await _share_page_cached(page_key, origin))
+
+    @async_ttl_cache(ttl_seconds=120)
+    async def _share_page_cached(page_key: str, origin: str) -> str:
+        from routes.cms import DEFAULT_SEO_PAGES, DEFAULT_SITE_META
+        stored = await db.cms_site_settings.find_one({"key": "site"}, {"_id": 0}) or {}
+        seo_over = (stored.get("seo") or {}).get(page_key) or {}
+        defaults = DEFAULT_SEO_PAGES[page_key]
+        title = (seo_over.get("title") or defaults["title"]).strip()
+        desc = _truncate((seo_over.get("description") or defaults["description"]).strip(), 280)
+        og_img = (seo_over.get("ogImage") or "").strip() or SWUMKT_LOGO_URL
+        path = defaults["path"]
+        canonical = f"{origin}{path}"
+        ld_type = "WebSite" if page_key == "home" else "CollectionPage"
+        site_over = (stored.get("seo") or {}).get("site") or {}
+        org_name = (site_over.get("orgName") or DEFAULT_SITE_META["orgName"]).strip()
+        json_ld = {
+            "@context": "https://schema.org",
+            "@type": ld_type,
+            "name": title,
+            "description": desc,
+            "url": canonical,
+            "inLanguage": "th-TH",
+            "publisher": {**_org_ld(origin), "name": org_name},
+        }
+        return _build_og_html(
+            canonical_url=canonical,
+            redirect_url=canonical,
+            title=title,
+            description=desc,
+            image_url=og_img,
+            og_type="website",
+            body_eyebrow=defaults["eyebrow"],
+            body_h1=title,
+            body_lede=desc,
+            cta_label="เข้าชมหน้าเว็บ →",
+            json_ld=json_ld,
         )
 
     return share_router

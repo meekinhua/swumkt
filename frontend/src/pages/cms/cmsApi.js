@@ -35,6 +35,11 @@ export const cmsApi = {
   publicFaculty: () => axios.get(`${API}/faculty`),
   publicPublications: () => axios.get(`${API}/publications`),
 
+  // Live site settings (copy, SEO, FAQ, pillars)
+  getSettings: () => axios.get(`${API}/cms/settings`),
+  patchSettings: (patch) => axios.patch(`${API}/cms/settings`, patch, auth()),
+  unsetSetting: (path) => axios.delete(`${API}/cms/settings`, { ...auth(), params: { path } }),
+
   // AI
   aiText: (data) => axios.post(`${API}/cms/ai/generate-text`, data, { ...auth(), timeout: 90000 }),
   aiFull: (data) => axios.post(`${API}/cms/ai/generate-full`, data, { ...auth(), timeout: 120000 }),
@@ -45,6 +50,7 @@ export const cmsApi = {
 
 export const POST_TYPE_LABEL = {
   article: 'บทความ',
+  video: 'วิดีโอสอนการตลาด',
   insight: 'Insight Post',
   case_story: 'Case Story',
   announcement: 'ประชาสัมพันธ์',

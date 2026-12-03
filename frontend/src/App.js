@@ -6,6 +6,7 @@ import '@/App.css';
 // ============ EAGER imports — small / critical for first paint ============
 import HomePage from '@/pages/HomePage';
 import LearnIndexPage from '@/pages/learn/LearnIndexPage';
+import MarketingVideosPage from '@/pages/learn/MarketingVideosPage';
 import CmsArticleView from '@/pages/learn/CmsArticleView';
 import AboutSwuMarketing from '@/pages/AboutSwuMarketing';
 import LoginPage from '@/pages/LoginPage';
@@ -50,6 +51,8 @@ const JournalFinder = lazy(() => import('@/pages/JournalFinder'));
 const AcademicFormatEditor = lazy(() => import('@/pages/AcademicFormatEditor'));
 const BrandEquityWizardPage = lazy(() => import('@/pages/brand-equity/BrandEquityWizardPage'));
 const BrandEquityDashboardPage = lazy(() => import('@/pages/brand-equity/BrandEquityDashboardPage'));
+const BrandMonitorPage = lazy(() => import('@/pages/brand-monitor/BrandMonitorPage'));
+const LayoffPortalPage = lazy(() => import('@/pages/layoff/LayoffPortalPage'));
 
 // Surveys
 const SurveyListPage = lazy(() => import('@/pages/SurveyListPage'));
@@ -112,7 +115,7 @@ axios.defaults.timeout = 30000;
 // user saw "ไม่สามารถวิเคราะห์ข้อมูลได้" on a request that actually succeeded —
 // exactly what happened to Conjoint Phase 1. Widen the window for those paths
 // only, so a genuinely hung normal request still fails fast.
-const SLOW_API_PATTERN = /\/(qualitative-analysis|statistical-analysis|ai-analysis|ai-analyze|ai-suggest|ai-needs|ai-step|ai-interpretation|interpretation|thesis|export-thesis|generate-image|generate-questions|regenerate-questions|compare|score-history|segment-significance|dashboard)/i;
+const SLOW_API_PATTERN = /\/(qualitative-analysis|statistical-analysis|ai-analysis|ai-analyze|ai-suggest|ai-needs|ai-step|ai-interpretation|interpretation|thesis|export-thesis|generate-image|generate-questions|regenerate-questions|compare|quick-compare|refresh|score-history|segment-significance|dashboard)/i;
 
 // Request interceptor - add timestamp for debugging
 axios.interceptors.request.use(
@@ -265,6 +268,7 @@ function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/meekintube" element={<ExternalRedirect to="/api/meekintube/" />} />
             <Route path="/learn" element={<LearnIndexPage />} />
+            <Route path="/learn/videos" element={<MarketingVideosPage />} />
             <Route path="/learn/:slug" element={<CmsArticleView />} />
             <Route path="/about/swu-marketing" element={<AboutSwuMarketing />} />
             <Route path="/people" element={<PeopleIndexPage />} />
@@ -630,6 +634,12 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            {/* Brand Image Monitor (Secondary Data) — public */}
+            <Route path="/brand-monitor" element={<BrandMonitorPage />} />
+            <Route path="/market-research/brand-monitor" element={<Navigate to="/brand-monitor" replace />} />
+            {/* Career-Transition & Layoff Portal ("สมมุติว่าโดน layoff") — public */}
+            <Route path="/if-layoff" element={<LayoffPortalPage />} />
+            <Route path="/layoff" element={<Navigate to="/if-layoff" replace />} />
             {/* Brand Equity Module */}
             <Route
               path="/brand-equity"

@@ -1,0 +1,148 @@
+"""Tests for Layoff & Career-Transition Portal ("สมมุติว่าโดน layoff")."""
+import asyncio
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import requests
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from lib import api_keys  # noqa: E402
+from routes import layoff_portal as LP  # noqa: E402
+
+BASE = os.environ.get("DORM_BASE", "http://localhost:8001").rstrip("/") + "/api"
+ADMIN_CREDS = {
+    "email": os.environ.get("ADMIN_EMAIL", "admin@swu.ac.th"),
+    "password": os.environ.get("ADMIN_PASSWORD", "admin123"),
+}
+
+
+class _FakeColl:
+    def __init__(self):
+        self.docs = []
+
+    async def find_one(self, q, proj=None):
+        for d in self.docs:
+            if q.get("slug") and d.get("slug") != q["slug"]:
+                continue
+            return dict(d)
+        return None
+
+    async def insert_one(self, doc):
+        self.docs.append(dict(doc))
+
+    async def update_one(self, q, upd):
+        for d in self.docs:
+            if d.get("id") == q.get("id"):
+                d.update(upd.get("$set") or {})
+                return
+
+
+class _FakeDB:
+    def __init__(self):
+        self.cms_posts = _FakeColl()
+
+
+def _admin_headers():
+    r = requests.post(f"{BASE}/auth/login", json=ADMIN_CREDS, timeout=15)
+    assert r.status_code == 200, f"Admin login failed: {r.status_code} {r.text}"
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def test_layoff_seed_is_valid_and_idempotent():
+    assert LP.LAYOFF_SEED_FILE.exists()
+    raw = json.loads(LP.LAYOFF_SEED_FILE.read_text(encoding="utf-8"))
+    assert len(raw) == 4
+    db = _FakeDB()
+    r1 = asyncio.run(LP.seed_layoff_portal_posts(db))
+    assert r1 == {"inserted": 4, "updated": 0, "skipped": 0}
+    r2 = asyncio.run(LP.seed_layoff_portal_posts(db))
+    assert r2 == {"inserted": 0, "updated": 0, "skipped": 4}
+
+
+def test_layoff_portal_api_keys_and_live_lead_service_roundtrip():
+    assert api_keys.required_scope("GET", "/api/layoff-portal/leads") == "cms.read"
+    assert api_keys.required_scope("PUT", "/api/layoff-portal/config") == "cms.settings.write"
+
+    hdrs = _admin_headers()
+
+    cfg = requests.get(f"{BASE}/layoff-portal/config", timeout=10)
+    assert cfg.status_code == 200
+    assert cfg.json()["portal_name"] == "สมมุติว่าโดน layoff"
+    assert len(cfg.json()["services"]) >= 4
+
+    cnt = requests.get(f"{BASE}/layoff-portal/content", timeout=10)
+    assert cnt.status_code == 200
+    assert len(cnt.json()["articles"]) >= 4
+
+    # Missing contact channel fails with 422
+    bad = requests.post(f"{BASE}/layoff-portal/leads", json={"name": "No Contact"}, timeout=10)
+    assert bad.status_code == 422
+
+    # Valid lead roundtrip + CSV export + cleanup
+    ok = requests.post(
+        f"{BASE}/layoff-portal/leads",
+        json={
+            "name": "Pytest Pivot User",
+            "email": "pytest-layoff@example.com",
+            "current_role": "Marketing Analyst",
+            "situation": "preparing",
+            "goal_path": "own_business",
+            "interested_service": "Career & Business Pivot Clinic",
+            "runway_months": 7.5,
+            "tenure_years": 4.0,
+            "severance_days": 180,
+            "message": "Testing layoff portal lead submission",
+        },
+        timeout=10,
+    )
+    assert ok.status_code == 200, ok.text
+    lead_id = ok.json()["id"]
+    try:
+        ls = requests.get(f"{BASE}/layoff-portal/leads", headers=hdrs, timeout=10)
+        assert ls.status_code == 200
+        assert any(x["id"] == lead_id for x in ls.json()["items"])
+
+        p = requests.patch(
+            f"{BASE}/layoff-portal/leads/{lead_id}",
+            json={"status": "contacted", "admin_note": "Followed up"},
+            headers=hdrs,
+            timeout=10,
+        )
+        assert p.status_code == 200 and p.json()["status"] == "contacted"
+
+        csv_r = requests.get(f"{BASE}/layoff-portal/leads?format=csv", headers=hdrs, timeout=10)
+        assert csv_r.status_code == 200
+        assert "Pytest Pivot User" in csv_r.text
+    finally:
+        d = requests.delete(f"{BASE}/layoff-portal/leads/{lead_id}", headers=hdrs, timeout=10)
+        assert d.status_code == 200
+
+    # Live config edit roundtrip
+    orig_banner = cfg.json().get("banner_text", "")
+    try:
+        u = requests.put(
+            f"{BASE}/layoff-portal/config",
+            json={"banner_text": "Pytest Live Banner Edit"},
+            headers=hdrs,
+            timeout=10,
+        )
+        assert u.status_code == 200 and u.json()["banner_text"] == "Pytest Live Banner Edit"
+    finally:
+        requests.put(
+            f"{BASE}/layoff-portal/config",
+            json={"banner_text": orig_banner},
+            headers=hdrs,
+            timeout=10,
+        )
+
+
+def test_sitectl_layoff_cli_smoke():
+    script = str(BACKEND_DIR / "scripts" / "sitectl.py")
+    res = subprocess.run([sys.executable, script, "layoff", "--help"], capture_output=True, text=True, timeout=15)
+    assert res.returncode == 0, res.stderr

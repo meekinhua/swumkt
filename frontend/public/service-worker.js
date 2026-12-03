@@ -1,7 +1,7 @@
 /* eslint-disable no-restricted-globals */
 
 // Service Worker version - bump this to force cache refresh
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const CACHE_PREFIX = 'swumkt-cache-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
@@ -86,6 +86,17 @@ self.addEventListener('fetch', (event) => {
           return caches.match(event.request).then((cached) => cached || caches.match('/'));
         })
     );
+    return;
+  }
+
+  // 2b) Dev bundles & webpack HMR updates -> network-only, never cache
+  if (
+    url.pathname === '/static/js/bundle.js' ||
+    url.pathname.includes('.hot-update.') ||
+    ((self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') &&
+      url.pathname.match(/\.(js|css)$/))
+  ) {
+    event.respondWith(fetch(event.request));
     return;
   }
 

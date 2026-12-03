@@ -89,6 +89,22 @@ const GROUPS = [
     hint: 'วัดแบรนด์ด้วยตัวเลข หรือเข้าใจทัศนคติเชิงลึก',
     tools: [
       {
+        id: 'brand-monitor',
+        icon: Target,
+        tag: 'Secondary Data · Live Radar',
+        title: 'Brand Image Monitor',
+        answers: 'ส่องภาพลักษณ์และเทียบหลายแบรนด์ในอุตสาหกรรม (มหาวิทยาลัย รถยนต์ มือถือ เครื่องสำอาง) จากข่าว คำค้นหา และ Wikipedia',
+        needs: 'ไม่ต้องเก็บแบบสอบถาม — ดูผลเปรียบเทียบรายอุตสาหกรรมหรือพิมพ์ชื่อ 2–5 แบรนด์เทียบเองได้ทันที',
+        time: 'ใช้งานได้ทันทีใน < 10 วินาที (อัปเดตอัตโนมัติในระบบ)',
+        gives: 'Image Index, Share of Buzz %, Sentiment Score, Positioning Map 2×2, Radar 6 มิติ, คู่แข่ง "vs" และพาดหัวข่าวล่าสุด',
+        thesis: 'ใช้สำรวจบริบทตลาดบทที่ 1–2 หรือเทียบ Secondary Data ประกอบงาน Brand Equity',
+        thesisYes: false,
+        needsRespondents: false,
+        status: 'ready',
+        path: '/brand-monitor',
+        cta: 'ส่องภาพลักษณ์แบรนด์ทันที',
+      },
+      {
         id: 'brand-equity',
         icon: BarChart3,
         tag: 'Brand Equity · Aaker',

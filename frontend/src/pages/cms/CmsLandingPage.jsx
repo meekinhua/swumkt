@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { cmsApi } from './cmsApi';
+import LiveSeoMarketingPanel from './LiveSeoMarketingPanel';
 import { youtubeId } from '../../components/SlideMedia';
 import { isLlmExternalOnly } from '@/lib/llmErrors';
 import { apiErrorText } from '@/lib/apiError';
@@ -429,6 +430,9 @@ const CmsLandingPage = () => {
         <Card title="● About Band (dark)">
           <SectionEditor data={doc.about_band} on={(f, v) => updateSection('about_band', f, v)} prefix="ab"/>
         </Card>
+
+        {/* Live SEO, Marketing Pillars, Video Academy & FAQ Panel */}
+        <LiveSeoMarketingPanel />
 
         <div className="text-center pt-4">
           <button onClick={save} disabled={saving} data-testid="landing-save-bottom-btn"

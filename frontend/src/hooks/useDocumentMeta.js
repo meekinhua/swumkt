@@ -34,6 +34,7 @@ const setMeta = (selector, attrs, createIfMissing = true) => {
 const useDocumentMeta = ({
   title,
   description,
+  keywords,
   image,
   url,
   type = 'website',
@@ -45,9 +46,16 @@ const useDocumentMeta = ({
     const prevTitle = document.title;
     if (title) document.title = title;
 
-    // Standard meta description
+    // Standard meta description & keywords
     if (description) {
       setMeta('meta[name="description"]', { _tag: 'meta', name: 'description', content: description });
+    }
+    if (keywords) {
+      setMeta('meta[name="keywords"]', {
+        _tag: 'meta',
+        name: 'keywords',
+        content: Array.isArray(keywords) ? keywords.join(', ') : keywords,
+      });
     }
 
     // Canonical
@@ -90,7 +98,7 @@ const useDocumentMeta = ({
       if (ldEl && ldEl.parentNode) ldEl.parentNode.removeChild(ldEl);
     };
     // Re-run when any meta input changes; jsonLd is stringified so deep-equality holds.
-  }, [title, description, image, url, type, siteName, twitterCard, JSON.stringify(jsonLd)]);
+  }, [title, description, keywords, image, url, type, siteName, twitterCard, JSON.stringify(jsonLd)]);
 };
 
 export default useDocumentMeta;

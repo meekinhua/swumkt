@@ -45,6 +45,7 @@ export const Footer = () => (
             <li><Link to="/people">Faculty · คณาจารย์</Link></li>
             <li><Link to="/publications">Publications</Link></li>
             <li><Link to="/announcements">ประชาสัมพันธ์</Link></li>
+            <li><Link to="/if-layoff">สมมุติว่าโดน layoff</Link></li>
             <li><Link to="/alumni">Alumni · ศิษย์เก่า</Link></li>
             <li><Link to="/about/swu-marketing">About SWU MKT</Link></li>
           </ul>
@@ -53,6 +54,7 @@ export const Footer = () => (
           <h5>Tools</h5>
           <ul>
             <li><Link to="/market-research">เครื่องมือวิจัยทั้งหมด</Link></li>
+            <li><Link to="/brand-monitor">Brand Image Monitor</Link></li>
             <li><Link to="/brand-equity">Brand Health Check</Link></li>
             <li><Link to="/market-research/conjoint-analysis">Conjoint Analysis</Link></li>
             <li><Link to="/market-research/customer-value">Customer Value Lab</Link></li>
@@ -64,11 +66,11 @@ export const Footer = () => (
         <div className="footer__col">
           <h5>Learn</h5>
           <ul>
+            <li><Link to="/learn/marketing">การตลาดคืออะไร (Pillar)</Link></li>
+            <li><Link to="/learn/videos">วิดีโอสอนการตลาดฟรี</Link></li>
+            <li><Link to="/learn/sme-marketing-playbook">SME Marketing Playbook</Link></li>
             <li><Link to="/learn/brand-equity">Brand Equity</Link></li>
             <li><Link to="/learn/conjoint-analysis">Conjoint Analysis</Link></li>
-            <li><Link to="/learn/customer-journey-mapping">Customer Journey</Link></li>
-            <li><Link to="/learn/segmentation-targeting">STP Marketing</Link></li>
-            <li><Link to="/learn/swot-analysis">SWOT / TOWS</Link></li>
           </ul>
         </div>
         <div className="footer__col">

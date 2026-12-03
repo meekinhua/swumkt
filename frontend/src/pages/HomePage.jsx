@@ -13,7 +13,10 @@ import useDocumentMeta from '@/hooks/useDocumentMeta';
 import { getBrandHealthTier, getWeakestDimension } from '@/lib/brandHealthVerdict';
 import { SWU_LOGO_URL } from './brand-equity/be-components';
 import SlideMedia from '../components/SlideMedia';
-import { useSiteText } from '@/hooks/useSiteText';
+import { useSiteText, useSiteValue } from '@/hooks/useSiteText';
+import {
+  HOME_FAQ_ITEMS, MARKETING_PILLAR_GROUPS, TRACK_META, extractYoutubeId, inferTrack, youtubeThumbUrl,
+} from './learn/marketingMeta';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -77,6 +80,9 @@ const HeroClickable = ({ href, children, testid }) => {
 
 const HomePage = () => {
   const t = useSiteText();
+  const v = useSiteValue();
+  const faqItems = v('home.faqItems', HOME_FAQ_ITEMS);
+  const pillarGroups = v('home.pillarGroups', MARKETING_PILLAR_GROUPS);
 
   const [headIdx, setHeadIdx] = useState(0);
 
@@ -88,16 +94,19 @@ const HomePage = () => {
   const pinnedAnnouncements = pinnedItems || [];
   const showcases = showcaseResp?.showcases || [];
 
-  // Articles list still uses plain axios (single-use, lower priority — could migrate later)
+  // Articles & video lessons from CMS
   const [articles, setArticles] = useState([]);
+  const [videoLessons, setVideoLessons] = useState([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const r = await axios.get(`${API}/cms/posts/public?type=article&limit=12`);
+        const r = await axios.get(`${API}/cms/posts/public?type=article,video&limit=40`);
         if (!alive) return;
-        setArticles(r.data?.items || []);
+        const all = r.data?.items || [];
+        setArticles(all.filter((p) => p.type !== 'video'));
+        setVideoLessons(all.filter((p) => p.type === 'video'));
       } catch (e) { console.error(e); }
       finally { if (alive) setLoading(false); }
     })();
@@ -175,20 +184,41 @@ const HomePage = () => {
 
   const head = HEADLINES[headIdx] || HEADLINES[0];
 
-  const url = typeof window !== 'undefined' ? window.location.href : '';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://swumkt.org';
+  const url = `${origin}/`;
+  const seoTitle = t('seo.home.title', 'การตลาด (Marketing) · วิชาการ ผู้ประกอบการ & วิดีโอสอน | SWU MKT');
+  const seoDesc = t('seo.home.description', 'ศูนย์ความรู้การตลาด มศว ครบทั้งหลักวิชาการ (STP, 4Ps, Brand Equity, Conjoint Analysis) การตลาดภาคปฏิบัติสำหรับผู้ประกอบการ SME วิดีโอสอนฟรี และเครื่องมือวิจัยตลาดให้ทดลองใช้จริง');
+  const seoImg = t('seo.home.ogImage', SWU_LOGO_URL);
   useDocumentMeta({
-    title: 'การตลาด มศว · SWU MKT — อ่านใจผู้บริโภคก่อนใคร · เครื่องมือวิจัยตลาดฟรี',
-    description: 'แพลตฟอร์ม Consumer Insight & Foresight ของสาขาการตลาด มหาวิทยาลัยศรีนครินทรวิโรฒ — Brand Equity, Conjoint Analysis, Customer Journey และ AI-driven research ที่ช่วยให้คุณเห็นเทรนด์และความต้องการของลูกค้าก่อนคู่แข่ง',
-    image: SWU_LOGO_URL,
+    title: seoTitle,
+    description: seoDesc,
+    image: seoImg,
     url,
     type: 'website',
     jsonLd: {
       '@context': 'https://schema.org',
-      '@type': 'WebSite',
-      name: 'SWU MKT · Marketing Research Platform',
-      alternateName: 'การตลาด มศว',
-      url,
-      publisher: { '@type': 'Organization', name: 'Srinakharinwirot University — Department of Marketing' },
+      '@graph': [
+        {
+          '@type': 'WebSite',
+          name: t('seo.site.siteName', 'การตลาด มศว · SWU MKT Marketing Platform'),
+          alternateName: ['SWU MKT', 'ศูนย์ความรู้การตลาด มศว'],
+          url,
+        },
+        {
+          '@type': 'CollegeOrUniversity',
+          name: t('seo.site.orgName', 'สาขาการตลาด มหาวิทยาลัยศรีนครินทรวิโรฒ'),
+          alternateName: t('seo.site.orgNameEn', 'Department of Marketing, Srinakharinwirot University'),
+          url: origin,
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: faqItems.map((item) => ({
+            '@type': 'Question',
+            name: item.q,
+            acceptedAnswer: { '@type': 'Answer', text: item.a },
+          })),
+        },
+      ],
     },
   });
 
@@ -227,17 +257,32 @@ const HomePage = () => {
   const featured = sortedBrands[0];
   const sideBrands = sortedBrands.slice(1, 5);
 
-  const pickedArticles = applyFeatured(
-    articles,
-    a => a.slug,
-    landing?.featured_articles,
-    (a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')),
-  );
-  const featuredArticles = pickedArticles.slice(0, 4).map(a => ({
+  const pickedArticles = useMemo(() => {
+    const baseCfg = landing?.featured_articles || { mode: 'auto', count: 6, ids: [] };
+    const cfg = { ...baseCfg, count: Math.max(baseCfg.count || 6, 6) };
+    if (cfg.mode !== 'auto') {
+      return applyFeatured(articles, a => a.slug, cfg, (a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')));
+    }
+    const sorted = [...articles].sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')));
+    const pillar = sorted.find(a => a.slug === 'marketing');
+    const practical = sorted.filter(a => a.slug !== 'marketing' && inferTrack(a) === 'practical');
+    const academic = sorted.filter(a => a.slug !== 'marketing' && inferTrack(a) !== 'practical');
+    const mixed = [];
+    if (pillar) mixed.push(pillar);
+    const maxLen = Math.max(practical.length, academic.length);
+    for (let i = 0; i < maxLen && mixed.length < 6; i++) {
+      if (practical[i] && mixed.length < 6) mixed.push(practical[i]);
+      if (academic[i] && mixed.length < 6) mixed.push(academic[i]);
+    }
+    return mixed;
+  }, [articles, landing?.featured_articles]);
+
+  const featuredArticles = pickedArticles.slice(0, 6).map(a => ({
     slug: a.slug,
     title: a.title,
     titleEn: a.title_en || '',
     category: a.category || 'Insights',
+    track: inferTrack(a),
     readMin: a.read_min || 5,
     description: a.excerpt || '',
   }));
@@ -567,7 +612,7 @@ const HomePage = () => {
           </div>
 
           <div data-testid="home-tools-bento"
-               style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
+               style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
             {TOOLS_LIVE.map((tool, i) => (
               <Link key={`${tool.t}-${i}`} to={tool.p} className={`card-modern fade-up fade-up-${(i % 4) + 1}`}
                     data-testid={`home-tool-${(tool.t || '').replace(/\s+/g, '-').toLowerCase()}`}
@@ -592,12 +637,131 @@ const HomePage = () => {
         </div>
       </section>
 
+      {/* MARKETING PILLAR HUB — Academic × Practical SME */}
+      <section style={{ background: '#FFFFFF', padding: '80px 0', borderTop: '1px solid var(--rule)' }}
+               data-testid="home-marketing-pillars">
+        <div className="swu-container" style={{ padding: '0 24px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 20, marginBottom: 36 }}>
+            <div style={{ maxWidth: 680 }}>
+              <Eyebrow red>{t('home.pillarsEyebrow', '● MARKETING KNOWLEDGE SYSTEM')}</Eyebrow>
+              <h2 className="h-section" style={{ marginTop: 12, fontSize: 'clamp(32px, 4vw, 50px)' }}>
+                {t('home.pillarsHeading', 'การตลาดครบ 2 มิติ:')}{' '}
+                <span className="italic-accent">{t('home.pillarsAccent', 'วิชาการ')}</span>{' '}
+                {t('home.pillarsHeadingSuffix', '× ภาคปฏิบัติผู้ประกอบการ')}
+              </h2>
+              <p className="lede" style={{ fontSize: 16.5, marginTop: 14 }}>
+                {t('home.pillarsLede', 'เลือกเส้นทางความรู้ที่ตรงเป้าหมายของคุณ — ปูฐานทฤษฎีการตลาดและการวิจัยระดับมหาวิทยาลัย หรือหยิบคู่มือภาคปฏิบัติสำหรับเจ้าของธุรกิจไปลงมือทำได้ทันที')}
+              </p>
+            </div>
+            <Link to={t('home.pillarsCtaPath', '/learn/marketing')} className="btn-pill btn-pill--dark" data-testid="home-pillar-cta">
+              {t('home.pillarsCtaLabel', 'อ่านคู่มือหลัก: การตลาดคืออะไร? →')}
+            </Link>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 20 }}>
+            {pillarGroups.map((grp) => {
+              const badge = grp.badge || TRACK_META[grp.key] || TRACK_META.both;
+              return (
+                <div key={grp.key} className="card-modern" data-testid={`home-pillar-${grp.key}`}
+                     style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="meta" style={{ color: 'var(--ink-3)', fontSize: 10.5 }}>{grp.eyebrow}</span>
+                    <span style={{
+                      fontSize: 11, fontWeight: 600, padding: '2px 10px', borderRadius: 999,
+                      background: badge.bg, color: badge.fg, border: `1px solid ${badge.border}`,
+                    }}>
+                      {badge.short}
+                    </span>
+                  </div>
+                  <h3 className="serif" style={{ fontSize: 26, lineHeight: 1.18, margin: 0 }}>{grp.title}</h3>
+                  <p style={{ fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.6, margin: 0 }}>{grp.desc}</p>
+                  <ul style={{ listStyle: 'none', padding: 0, margin: '6px 0 0', display: 'grid', gap: 8 }}>
+                    {(grp.links || []).map((lk) => (
+                      <li key={`${lk.to}-${lk.label}`} style={{ borderTop: '1px solid rgba(26,26,26,0.08)', paddingTop: 8 }}>
+                        <Link to={lk.to} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, textDecoration: 'none', color: 'var(--ink)', fontSize: 14, fontWeight: 500 }}>
+                          <span>{lk.label}</span>
+                          <span className="chip" style={{ fontSize: 9.5, flexShrink: 0 }}>{lk.tag}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link to={grp.ctaTo} className="link-arrow link-arrow--red" style={{ marginTop: 'auto', paddingTop: 10, fontSize: 13.5, fontWeight: 600 }}>
+                    {grp.ctaLabel}
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* MARKETING VIDEO ACADEMY TEASER */}
+      <section style={{ background: 'linear-gradient(135deg, #14213D 0%, #1C2E52 100%)', color: '#fff', padding: '72px 0' }}
+               data-testid="home-video-academy">
+        <div className="swu-container" style={{ padding: '0 24px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 20, marginBottom: 32 }}>
+            <div style={{ maxWidth: 660 }}>
+              <span className="eyebrow" style={{ color: '#93C5FD' }}>
+                <span className="dot" style={{ background: '#00A9CE' }}></span>
+                {t('home.videoEyebrow', 'SWU MKT VIDEO ACADEMY · เรียนฟรี')}
+              </span>
+              <h2 className="serif" style={{ fontSize: 'clamp(32px, 4vw, 48px)', lineHeight: 1.1, margin: '12px 0 10px', color: '#fff' }}>
+                {t('home.videoHeading', 'วิดีโอสอนการตลาด')}{' '}
+                <span className="italic-accent" style={{ color: '#FDA4AF' }}>{t('home.videoAccent', 'ตั้งแต่ศูนย์จนลงมือทำจริง')}</span>
+              </h2>
+              <p style={{ fontSize: 15.5, color: '#E2E8F0', lineHeight: 1.6, margin: 0 }}>
+                {t('home.videoLede', 'คลาสวิดีโอสั้นกระชับจากหลักสูตรการตลาด มศว — เรียนรู้ STP, การตั้งราคา, การสร้างแบรนด์ SME พร้อมเชื่อมไปทดลองใช้เครื่องมือวิจัยตลาดจริงฟรีทันที')}
+              </p>
+            </div>
+            <Link to={t('home.videoCtaPath', '/learn/videos')} className="btn-pill btn-pill--blue" style={{ background: '#00A9CE', color: '#fff' }} data-testid="home-videos-cta">
+              {t('home.videoCtaLabel', 'เข้าสู่หน้า Video Academy →')}
+            </Link>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
+            {(videoLessons.length > 0 ? videoLessons.slice(0, 3) : [
+              { slug: 'video-marketing-101', category: 'VIDEO LESSON · EP.1', video_duration: '15:00', track: 'both', title: 'วิดีโอสอนการตลาด EP.1: การตลาดคืออะไร? ปูพื้นฐานความคิดใน 15 นาที', excerpt: 'เข้าใจความต่างของการขาย vs การตลาด และ Value Creation' },
+              { slug: 'video-stp-positioning-practice', category: 'VIDEO LESSON · EP.2', video_duration: '18:00', track: 'academic', title: 'วิดีโอสอนการตลาด EP.2: เลือกลูกค้าให้ถูกคนด้วย STP & Positioning', excerpt: 'วิธีคัดเลือก Segment และวางจุดยืนแบรนด์ไม่ยิงแอดหว่าน' },
+              { slug: 'video-sme-pricing-and-brand', category: 'VIDEO LESSON · EP.3', video_duration: '20:00', track: 'practical', title: 'วิดีโอสอนการตลาด EP.3: ตั้งราคาและสร้างแบรนด์ SME ไม่ลดราคา', excerpt: 'จัดแพ็กเกจ Good-Better-Best และวัด CAC/LTV จริง' },
+            ]).map((v) => {
+              const tr = TRACK_META[inferTrack(v)] || TRACK_META.both;
+              const ytThumb = youtubeThumbUrl(extractYoutubeId(v));
+              return (
+                <Link key={v.slug} to={`/learn/${v.slug}`}
+                      data-testid={`home-video-${v.slug}`}
+                      style={{
+                        textDecoration: 'none', color: '#fff', background: 'rgba(255,255,255,0.07)',
+                        border: '1px solid rgba(255,255,255,0.16)', borderRadius: 14, padding: 18,
+                        display: 'flex', flexDirection: 'column', gap: 10,
+                      }}>
+                  {ytThumb && (
+                    <img src={ytThumb} alt={v.title} loading="lazy" style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 8 }} />
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontFamily: 'var(--mono)', fontSize: 10.5, color: '#93C5FD' }}>▶ {v.category || 'VIDEO'}</span>
+                    <span style={{ fontSize: 11, fontFamily: 'var(--mono)', color: '#CBD5E1' }}>{v.video_duration || '15:00'}</span>
+                  </div>
+                  <h3 className="serif" style={{ fontSize: 19, lineHeight: 1.25, margin: 0, color: '#fff' }}>{v.title}</h3>
+                  <p style={{ fontSize: 13, color: '#CBD5E1', lineHeight: 1.5, margin: 0 }}>{(v.excerpt || '').slice(0, 100)}</p>
+                  <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 6 }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: tr.bg, color: tr.fg }}>
+                      {tr.short}
+                    </span>
+                    <span style={{ fontSize: 12.5, color: '#7DD3FC', fontWeight: 600 }}>เข้าเรียน →</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       {/* KNOWLEDGE HUB — with banner image */}
-      <section style={{ background: '#FFFFFF', padding: '96px 0' }}>
-        <div className="swu-container" style={{ padding: '0 32px' }}>
+      <section style={{ background: '#FFFFFF', padding: '88px 0' }}>
+        <div className="swu-container" style={{ padding: '0 24px' }}>
           <div className="hero-grid"
                style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.1fr) minmax(0, 0.9fr)',
-                        gap: 56, alignItems: 'center', marginBottom: 56 }}>
+                        gap: 56, alignItems: 'center', marginBottom: 48 }}>
             <div>
               <Eyebrow red>{KH.eyebrow || '● Knowledge Hub'}</Eyebrow>
               <h2 className="h-section" style={{ marginTop: 14, fontSize: 'clamp(40px, 5vw, 68px)' }}>
@@ -612,37 +776,64 @@ const HomePage = () => {
                 {KH.cta_label || 'อ่านทั้งหมด →'}
               </Link>
             </div>
-            <div className="img-frame" style={{ height: 360 }}>
+            <div className="img-frame" style={{ height: 340 }}>
               <img src={KNOWLEDGE_IMG} alt="Marketing knowledge hub"/>
             </div>
           </div>
 
           <div data-testid="home-articles-grid"
-               style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 16 }}>
-            {featuredArticles.map((a, i) => (
-              <Link key={a.slug} to={`/learn/${a.slug}`}
-                    className={`card-modern fade-up fade-up-${(i % 4) + 1}`}
-                    data-testid={`home-article-${a.slug}`}
-                    style={{ textDecoration: 'none', color: 'inherit',
-                             display: 'flex', flexDirection: 'column', gap: 10, padding: 22 }}>
-                <span className="corner-accent"/>
-                <div style={{ display: 'flex', justifyContent: 'space-between',
-                              alignItems: 'center' }}>
-                  <span className="chip">{a.category}</span>
-                  <span className="meta">{a.readMin} MIN</span>
-                </div>
-                <h3 className="serif" style={{ fontSize: 19, lineHeight: 1.18,
-                                                 letterSpacing: '-0.01em', margin: '4px 0 0' }}>
-                  {a.title}
-                </h3>
-                <p style={{ fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.5,
-                            margin: 0, fontFamily: 'var(--sans)' }}>
-                  {a.description.slice(0, 110)}…
+               style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
+            {featuredArticles.map((a, i) => {
+              const tr = TRACK_META[a.track] || TRACK_META.academic;
+              return (
+                <Link key={a.slug} to={`/learn/${a.slug}`}
+                      className={`card-modern fade-up fade-up-${(i % 4) + 1}`}
+                      data-testid={`home-article-${a.slug}`}
+                      style={{ textDecoration: 'none', color: 'inherit',
+                               display: 'flex', flexDirection: 'column', gap: 10, padding: 22 }}>
+                  <span className="corner-accent"/>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="chip">{a.category}</span>
+                    <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: tr.bg, color: tr.fg }}>
+                      {tr.short}
+                    </span>
+                  </div>
+                  <h3 className="serif" style={{ fontSize: 19, lineHeight: 1.2,
+                                                   letterSpacing: '-0.01em', margin: '4px 0 0' }}>
+                    {a.title}
+                  </h3>
+                  <p style={{ fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.5,
+                              margin: 0, fontFamily: 'var(--sans)' }}>
+                    {a.description.slice(0, 115)}…
+                  </p>
+                  <span className="meta" style={{ marginTop: 'auto', color: 'var(--logo-blue)' }}>
+                    Read Article ({a.readMin} MIN) →
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* MARKETING FAQ (SEO FAQPage Structured Data match) */}
+      <section style={{ background: 'var(--paper)', padding: '72px 0', borderTop: '1px solid var(--rule)' }}
+               data-testid="home-marketing-faq">
+        <div className="swu-container" style={{ padding: '0 24px', maxWidth: 920 }}>
+          <Eyebrow red>{t('home.faqEyebrow', '● MARKETING FAQ')}</Eyebrow>
+          <h2 className="h-section" style={{ marginTop: 10, fontSize: 'clamp(28px, 3.6vw, 42px)', marginBottom: 24 }}>
+            {t('home.faqHeading', 'คำถามที่พบบ่อยเรื่องการตลาดและการวิจัยตลาด')}
+          </h2>
+          <div style={{ display: 'grid', gap: 12 }}>
+            {faqItems.map((item, idx) => (
+              <details key={idx} className="card-modern" style={{ padding: '16px 20px' }} data-testid={`home-faq-${idx}`}>
+                <summary className="serif" style={{ fontSize: 18, fontWeight: 600, cursor: 'pointer', lineHeight: 1.35 }}>
+                  {item.q}
+                </summary>
+                <p style={{ margin: '12px 0 0', fontSize: 14.5, lineHeight: 1.7, color: 'var(--ink-2)' }}>
+                  {item.a}
                 </p>
-                <span className="meta" style={{ marginTop: 'auto', color: 'var(--logo-blue)' }}>
-                  Read Article →
-                </span>
-              </Link>
+              </details>
             ))}
           </div>
         </div>

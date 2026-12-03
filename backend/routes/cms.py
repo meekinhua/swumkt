@@ -14,6 +14,7 @@ import json
 import asyncio
 import logging
 import base64
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any, Literal
 
@@ -29,7 +30,7 @@ cms_router = APIRouter(prefix="/cms", tags=["CMS"])
 
 # ============ MODELS ============
 
-POST_TYPES = ["article", "insight", "case_story", "announcement"]
+POST_TYPES = ["article", "video", "insight", "case_story", "announcement"]
 PROMPT_SCOPES = ["text", "image", "summary", "translate"]
 
 
@@ -40,16 +41,23 @@ class SourceRef(BaseModel):
 
 
 class CmsPostCreate(BaseModel):
-    type: Literal["article", "insight", "case_story", "announcement"] = "article"
+    type: Literal["article", "video", "insight", "case_story", "announcement"] = "article"
     title: str
     title_en: Optional[str] = None
     slug: Optional[str] = None
     category: Optional[str] = None
+    track: Optional[Literal["academic", "practical", "both"]] = None
     excerpt: Optional[str] = None
     body_md: Optional[str] = ""
     cover_image: Optional[str] = None  # base64 data URL
     cover_caption: Optional[str] = None
     read_min: Optional[int] = 5
+    video_url: Optional[str] = None
+    video_duration: Optional[str] = None
+    related_tool: Optional[str] = None
+    seo_title: Optional[str] = None
+    seo_description: Optional[str] = None
+    seo_keywords: Optional[List[str]] = None
     tags: Optional[List[str]] = []
     source_refs: Optional[List[SourceRef]] = []
     generation_meta: Optional[Dict[str, Any]] = None
@@ -70,11 +78,18 @@ class CmsPostUpdate(BaseModel):
     title_en: Optional[str] = None
     slug: Optional[str] = None
     category: Optional[str] = None
+    track: Optional[Literal["academic", "practical", "both"]] = None
     excerpt: Optional[str] = None
     body_md: Optional[str] = None
     cover_image: Optional[str] = None
     cover_caption: Optional[str] = None
     read_min: Optional[int] = None
+    video_url: Optional[str] = None
+    video_duration: Optional[str] = None
+    related_tool: Optional[str] = None
+    seo_title: Optional[str] = None
+    seo_description: Optional[str] = None
+    seo_keywords: Optional[List[str]] = None
     tags: Optional[List[str]] = None
     source_refs: Optional[List[SourceRef]] = None
     status: Optional[Literal["draft", "published"]] = None
@@ -95,7 +110,7 @@ class PromptTemplateCreate(BaseModel):
     name: str
     description: Optional[str] = ""
     scope: Literal["text", "image", "summary", "translate"]
-    post_type: Optional[Literal["article", "insight", "case_story", "announcement"]] = None
+    post_type: Optional[Literal["article", "video", "insight", "case_story", "announcement"]] = None
     template: str  # use {placeholders}
     is_default: Optional[bool] = False
 
@@ -118,7 +133,7 @@ class AIFullRequest(BaseModel):
     """One-shot generation: AI fills in title, body, hero short headline, excerpt all at once
     based on a user-provided description (and optional sources / template hint)."""
     description: str  # user's raw idea/brief — primary input
-    post_type: Optional[Literal["article", "insight", "case_story", "announcement"]] = "announcement"
+    post_type: Optional[Literal["article", "video", "insight", "case_story", "announcement"]] = "announcement"
     category: Optional[str] = None  # hint for category-aware template selection
     base_prompt: Optional[str] = ""  # template body (already filled)
     sources: Optional[List[SourceRef]] = []
@@ -251,6 +266,7 @@ DEFAULT_LANDING: Dict[str, Any] = {
         },
     ],
     "tools": [
+        {"tag": "SECONDARY DATA · LIVE", "t": "Brand Image Monitor", "s": "ส่องภาพลักษณ์แบรนด์เทียบคู่แข่งในอุตสาหกรรมจากข้อมูลข่าว การค้นหา และ Wikipedia — ไม่ต้องเก็บแบบสอบถาม", "p": "/brand-monitor"},
         {"tag": "BRAND", "t": "Brand Health Check", "s": "วัด Brand Equity ตามกรอบ Aaker — Awareness · Quality · Identity · Loyalty อ่านสุขภาพแบรนด์ก่อนคู่แข่งจะรู้ตัว", "p": "/brand-equity"},
         {"tag": "RESEARCH", "t": "Conjoint Analysis", "s": "Choice-Based Conjoint + D-Optimal — รู้ว่าลูกค้ายอมแลกอะไรเพื่ออะไร ก่อนปล่อยสินค้าจริง", "p": "/market-research/conjoint-analysis"},
         {"tag": "CX", "t": "Customer Journey", "s": "แผนที่ touchpoint และ pain point — เห็นจุดที่ลูกค้าจะหลุดมือ ก่อนที่ยอดจะตก", "p": "/market-research/customer-journey"},
@@ -276,7 +292,7 @@ DEFAULT_LANDING: Dict[str, Any] = {
         "cta_label": "อ่านเรื่องเรา →",
         "cta_path": "/about/swu-marketing",
     },
-    "featured_articles": {"mode": "auto", "count": 4, "ids": []},
+    "featured_articles": {"mode": "auto", "count": 6, "ids": []},
     "featured_brands": {"mode": "auto", "count": 5, "ids": []},
     "showcase_editor_pick": {
         "enabled": False,
@@ -784,18 +800,26 @@ def get_cms_routes(db, get_current_user, snapshot_hook=None):
     # --------- POSTS (public) ---------
 
     @cms_router.get("/posts/public")
-    async def list_public_posts(type: Optional[str] = None, limit: int = 50):
-        return await _list_public_posts_cached(type, limit)
+    async def list_public_posts(type: Optional[str] = None, track: Optional[str] = None, limit: int = 50):
+        return await _list_public_posts_cached(type, track, limit)
 
     @async_ttl_cache(ttl_seconds=120)
-    async def _list_public_posts_cached(type: Optional[str], limit: int):
-        """Public list of published posts (no auth)."""
+    async def _list_public_posts_cached(type: Optional[str], track: Optional[str], limit: int):
+        """Public list of published posts (no auth). Supports comma-separated type and track filter."""
         query: Dict[str, Any] = {
             "deleted_at": {"$exists": False},
             "status": "published",
         }
-        if type and type in POST_TYPES:
-            query["type"] = type
+        if type:
+            types = [t.strip() for t in str(type).split(",") if t.strip() in POST_TYPES]
+            if len(types) == 1:
+                query["type"] = types[0]
+            elif len(types) > 1:
+                query["type"] = {"$in": types}
+        if track in ("academic", "practical"):
+            query["track"] = {"$in": [track, "both"]}
+        elif track == "both":
+            query["track"] = "both"
         cur = db.cms_posts.find(
             query,
             {"_id": 0, "body_md": 0},  # exclude body for list view (lighter)
@@ -904,11 +928,18 @@ def get_cms_routes(db, get_current_user, snapshot_hook=None):
             "title_en": data.title_en,
             "slug": slug,
             "category": data.category or "General",
+            "track": data.track,
             "excerpt": data.excerpt or "",
             "body_md": data.body_md or "",
             "cover_image": data.cover_image,
             "cover_caption": data.cover_caption,
             "read_min": data.read_min or 5,
+            "video_url": (data.video_url or "").strip() or None,
+            "video_duration": (data.video_duration or "").strip() or None,
+            "related_tool": (data.related_tool or "").strip() or None,
+            "seo_title": (data.seo_title or "").strip() or None,
+            "seo_description": (data.seo_description or "").strip() or None,
+            "seo_keywords": [str(k).strip() for k in (data.seo_keywords or []) if str(k).strip()] or None,
             "tags": data.tags or [],
             "source_refs": [s.model_dump() for s in (data.source_refs or [])],
             "generation_meta": data.generation_meta,
@@ -965,6 +996,8 @@ def get_cms_routes(db, get_current_user, snapshot_hook=None):
         invalidate_prefix("get_cms_routes.<locals>._list_pinned_announcements_cached")
         invalidate_prefix("get_cms_routes.<locals>._list_public_posts_cached")
         invalidate_prefix("get_cms_routes.<locals>._get_public_post_by_slug_cached")
+        invalidate_prefix("get_cms_routes.<locals>._get_seo_cached")
+        invalidate_prefix("get_share_routes.<locals>.")
         return doc
 
     @cms_router.delete("/posts/{post_id}")
@@ -978,6 +1011,8 @@ def get_cms_routes(db, get_current_user, snapshot_hook=None):
         invalidate_prefix("get_cms_routes.<locals>._list_pinned_announcements_cached")
         invalidate_prefix("get_cms_routes.<locals>._list_public_posts_cached")
         invalidate_prefix("get_cms_routes.<locals>._get_public_post_by_slug_cached")
+        invalidate_prefix("get_cms_routes.<locals>._get_seo_cached")
+        invalidate_prefix("get_share_routes.<locals>.")
         if res.matched_count == 0:
             raise HTTPException(404, "Post not found or already trashed")
         return {"ok": True, "id": post_id}
@@ -995,6 +1030,8 @@ def get_cms_routes(db, get_current_user, snapshot_hook=None):
         invalidate_prefix("get_cms_routes.<locals>._list_pinned_announcements_cached")
         invalidate_prefix("get_cms_routes.<locals>._list_public_posts_cached")
         invalidate_prefix("get_cms_routes.<locals>._get_public_post_by_slug_cached")
+        invalidate_prefix("get_cms_routes.<locals>._get_seo_cached")
+        invalidate_prefix("get_share_routes.<locals>.")
         return {"ok": True, "id": post_id}
 
     @cms_router.delete("/posts/{post_id}/purge")
@@ -1015,6 +1052,8 @@ def get_cms_routes(db, get_current_user, snapshot_hook=None):
         invalidate_prefix("get_cms_routes.<locals>._list_pinned_announcements_cached")
         invalidate_prefix("get_cms_routes.<locals>._list_public_posts_cached")
         invalidate_prefix("get_cms_routes.<locals>._get_public_post_by_slug_cached")
+        invalidate_prefix("get_cms_routes.<locals>._get_seo_cached")
+        invalidate_prefix("get_share_routes.<locals>.")
         return {"ok": True, "id": post_id}
 
     # --------- PROMPT TEMPLATES ---------
@@ -1366,4 +1405,163 @@ def get_cms_routes(db, get_current_user, snapshot_hook=None):
         out = await db.cms_landing.find_one({"key": "home"}, {"_id": 0})
         return out
 
+    @cms_router.post("/seed-marketing-hub")
+    async def seed_marketing_hub_endpoint(current_user=Depends(get_current_user)):
+        if not _is_admin(current_user):
+            raise HTTPException(403, "Admin only")
+        res = await seed_marketing_hub_posts(db)
+        invalidate_prefix("get_cms_routes.<locals>._list_public_posts_cached")
+        invalidate_prefix("get_cms_routes.<locals>._get_public_post_by_slug_cached")
+        invalidate_prefix("get_cms_routes.<locals>._get_seo_cached")
+        invalidate_prefix("get_share_routes.<locals>.")
+        return {"ok": True, **res}
+
+    @cms_router.get("/seo")
+    async def get_seo_overview():
+        """Public live SEO snapshot: effective page SEO (site settings merged over defaults) + post SEO fields."""
+        return await _get_seo_cached()
+
+    @async_ttl_cache(ttl_seconds=30)
+    async def _get_seo_cached():
+        stored = await db.cms_site_settings.find_one({"key": "site"}, {"_id": 0}) or {}
+        seo_over = stored.get("seo") or {}
+        pages = {}
+        for k, defs in DEFAULT_SEO_PAGES.items():
+            ov = seo_over.get(k) or {}
+            pages[k] = {
+                "path": defs["path"],
+                "title": ov.get("title") or defs["title"],
+                "description": ov.get("description") or defs["description"],
+                "ogImage": ov.get("ogImage") or "",
+                "overridden": bool(ov),
+            }
+        site_ov = seo_over.get("site") or {}
+        site = {
+            "orgName": site_ov.get("orgName") or DEFAULT_SITE_META["orgName"],
+            "orgNameEn": site_ov.get("orgNameEn") or DEFAULT_SITE_META["orgNameEn"],
+        }
+        cur = db.cms_posts.find(
+            {"deleted_at": {"$exists": False}, "status": "published", "type": {"$in": ["article", "video"]}},
+            {
+                "_id": 0, "id": 1, "slug": 1, "type": 1, "track": 1, "title": 1,
+                "seo_title": 1, "seo_description": 1, "seo_keywords": 1,
+                "video_url": 1, "video_duration": 1, "updated_at": 1,
+            },
+        ).sort("published_at", -1).limit(200)
+        posts = await cur.to_list(length=200)
+        return {"pages": pages, "site": site, "posts": posts, "settings_overrides": seo_over}
+
     return cms_router
+
+
+DEFAULT_SITE_META: Dict[str, str] = {
+    "orgName": "สาขาการตลาด มหาวิทยาลัยศรีนครินทรวิโรฒ",
+    "orgNameEn": "Department of Marketing, Srinakharinwirot University",
+}
+
+DEFAULT_SEO_PAGES: Dict[str, Dict[str, str]] = {
+    "home": {
+        "path": "/",
+        "eyebrow": "SWU MKT · MARKETING PORTAL",
+        "title": "การตลาด (Marketing) · วิชาการ ผู้ประกอบการ & วิดีโอสอน | SWU MKT",
+        "description": "ศูนย์ความรู้การตลาด มศว ครบทั้งหลักวิชาการ (STP, 4Ps, Brand Equity, Conjoint Analysis) การตลาดภาคปฏิบัติสำหรับผู้ประกอบการ SME วิดีโอสอนฟรี และเครื่องมือวิจัยตลาดให้ทดลองใช้จริง",
+    },
+    "learn": {
+        "path": "/learn",
+        "eyebrow": "MARKETING KNOWLEDGE HUB",
+        "title": "ศูนย์ความรู้การตลาด · วิชาการ ผู้ประกอบการ & วิดีโอสอน | SWU MKT",
+        "description": "คลังความรู้การตลาดครบ 2 มิติจากสาขาการตลาด มศว — หลักวิชาการ (STP, 4Ps, SWOT, Brand Equity, Conjoint) การตลาด SME ภาคปฏิบัติ และวิดีโอสอนการตลาดฟรี",
+    },
+    "videos": {
+        "path": "/learn/videos",
+        "eyebrow": "SWU MKT VIDEO ACADEMY",
+        "title": "วิดีโอสอนการตลาดฟรี · เรียนการตลาดวิชาการ & SME | SWU MKT",
+        "description": "ดูวิดีโอสอนการตลาดฟรีจากสาขาการตลาด มศว ครอบคลุมทั้งพื้นฐานวิชาการ (STP, Positioning, 4Ps, Brand Equity) และการตลาดภาคปฏิบัติผู้ประกอบการ พร้อมเครื่องมือวิจัยตลาดใช้ฟรี",
+    },
+    "showcase": {
+        "path": "/showcase",
+        "eyebrow": "PUBLIC BRAND & MARKETING SHOWCASE",
+        "title": "วิจัยแบรนด์ & ภาพลักษณ์แบรนด์ไทย (Brand Equity · Brand Image Monitor · Conjoint) | SWU MKT Showcase",
+        "description": "รวมคลังวิจัยแบรนด์ไทยเปิดสาธารณะ วัดคุณค่าแบรนด์ (Brand Equity ตามกรอบ Aaker), ส่องภาพลักษณ์แบรนด์เรียลไทม์ 36 หมวด 269 แบรนด์ (Brand Image Monitor) และ Conjoint Analysis โดยสาขาการตลาด มศว",
+    },
+    "brand_monitor": {
+        "path": "/brand-monitor",
+        "eyebrow": "SECONDARY DATA · BRAND RADAR",
+        "title": "Brand Image Monitor · ส่องภาพลักษณ์แบรนด์ 36 หมวด 269 แบรนด์ไทยจาก Secondary Data ฟรี | SWU MKT",
+        "description": "เปรียบเทียบภาพลักษณ์แบรนด์ไทย 36 หมวดธุรกิจ 269 แบรนด์ (อ้างอิง Thailand Social Awards + Major Players) จาก 8 แหล่งข้อมูลสาธารณะ: Google/Bing News, Pantip, Global Press, App Store TH, Google/YouTube Suggest, Wikipedia และความจำวิกฤต 12 เดือน",
+    },
+    "if_layoff": {
+        "path": "/if-layoff",
+        "eyebrow": "CAREER PIVOT · IF LAYOFF",
+        "title": "สมมุติว่าโดน layoff · พอร์ทัลเตรียมแผนสำรอง เปลี่ยนอาชีพ & เริ่มธุรกิจ | SWU MKT",
+        "description": "เตรียมพร้อมเปลี่ยนอาชีพ คำนวณเงินสำรองและค่าชดเชย รวมคู่มือเอาตัวรอด 90 วัน เริ่มงานอิสระ ทดสอบตลาดก่อนลงทุน และบริการที่ปรึกษาธุรกิจจากสาขาการตลาด มศว",
+    },
+}
+
+
+MARKETING_SEED_FILE = Path(__file__).resolve().parent.parent / "data" / "marketing_seo_seed.json"
+
+
+async def seed_marketing_hub_posts(db, data_path: Optional[Path] = None) -> Dict[str, int]:
+    """Idempotently seed Marketing Pillar, SME practical articles, and Video Academy lessons.
+    Never overwrites existing admin-edited title, body_md, or video_url; only inserts missing
+    slugs and backfills unset track / related_tool / video_duration fields."""
+    path = Path(data_path) if data_path else MARKETING_SEED_FILE
+    if not path.exists():
+        return {"inserted": 0, "updated": 0, "skipped": 0}
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    items = raw if isinstance(raw, list) else raw.get("posts") or []
+    now = datetime.now(timezone.utc).isoformat()
+    inserted, updated, skipped = 0, 0, 0
+    for item in items:
+        slug = (item.get("slug") or "").strip()
+        if not slug:
+            continue
+        existing = await db.cms_posts.find_one({"slug": slug, "deleted_at": {"$exists": False}}, {"_id": 0})
+        if existing:
+            patch: Dict[str, Any] = {}
+            for k in ("track", "related_tool", "video_duration"):
+                if item.get(k) and not existing.get(k):
+                    patch[k] = item[k]
+            if patch:
+                patch["updated_at"] = now
+                await db.cms_posts.update_one({"id": existing["id"]}, {"$set": patch})
+                updated += 1
+            else:
+                skipped += 1
+            continue
+        doc = {
+            "id": str(uuid.uuid4()),
+            "type": item.get("type") if item.get("type") in POST_TYPES else "article",
+            "title": item["title"],
+            "title_en": item.get("title_en") or "",
+            "slug": slug,
+            "category": item.get("category") or "Marketing",
+            "track": item.get("track") or "both",
+            "excerpt": item.get("excerpt") or "",
+            "body_md": item.get("body_md") or "",
+            "cover_image": item.get("cover_image"),
+            "cover_caption": item.get("cover_caption"),
+            "read_min": int(item.get("read_min") or 6),
+            "video_url": (item.get("video_url") or "").strip() or None,
+            "video_duration": (item.get("video_duration") or "").strip() or None,
+            "related_tool": (item.get("related_tool") or "").strip() or None,
+            "tags": item.get("tags") or [],
+            "source_refs": [],
+            "media": item.get("media") or [],
+            "pinned_to_home": False,
+            "pinned_order": 0,
+            "cta_url": None,
+            "hero_title_lines": None,
+            "hero_accent_idx": 1,
+            "status": "published",
+            "author_id": "system-seed",
+            "author_name": item.get("author_name") or "SWU Marketing Research Lab",
+            "author_faculty_ids": [],
+            "published_at": item.get("published_at") or now,
+            "created_at": now,
+            "updated_at": now,
+        }
+        await db.cms_posts.insert_one(doc)
+        inserted += 1
+    return {"inserted": inserted, "updated": updated, "skipped": skipped}

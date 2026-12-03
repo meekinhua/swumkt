@@ -59,14 +59,19 @@ SCOPES: Dict[str, str] = {
     "dorm.sync": "execute reversible low-risk dorm maintenance actions (close/reopen/refresh external rooms, update building media, resolve stale reports)",
     "dorm.propose": "submit admin proposals for human review and confirmation",
     "dorm.actions.undo": "undo a reversible dorm agent action",
+    # Brand Image Monitor scopes (isolated under brand_monitor.*)
+    "brand_monitor.read": "read industries, secondary-data snapshots, and scheduler config",
+    "brand_monitor.write": "manage industries, trigger refresh, push external snapshots, and live-edit brand notes",
 }
 WILDCARD = "cms.*"
 DORM_WILDCARD = "dorm.*"
+BRAND_MONITOR_WILDCARD = "brand_monitor.*"
 # Each wildcard covers only its own prefix (neither grants platform/research/admin).
 WILDCARD_COVERS_PREFIX = "cms."
 WILDCARDS: Dict[str, str] = {
     WILDCARD: WILDCARD_COVERS_PREFIX,
     DORM_WILDCARD: "dorm.",
+    BRAND_MONITOR_WILDCARD: "brand_monitor.",
 }
 
 # Checked before anything else. These stay out of reach of every key, however
@@ -103,6 +108,7 @@ SCOPE_RULES: Sequence[Tuple[str, Set[str], re.Pattern]] = (
     ("cms.posts.write", {"POST", "PUT", "DELETE"},
      re.compile(r"^/api/cms/posts(/.*)?$")),
     ("cms.posts.write", {"POST"}, re.compile(r"^/api/cms/cache/flush/?$")),
+    ("cms.posts.write", {"POST"}, re.compile(r"^/api/cms/seed-marketing-hub/?$")),
     ("cms.faculty.write", {"POST", "PATCH", "DELETE"},
      re.compile(r"^/api/cms/(faculty|papers)(/.*)?$")),
     # Dorm agent operations (writes before read catch-all; unlisted mutating paths fail closed).
@@ -114,6 +120,16 @@ SCOPE_RULES: Sequence[Tuple[str, Set[str], re.Pattern]] = (
     # Reads last, so a write rule is chosen first for the same path.
     ("cms.read", {"GET", "HEAD"}, re.compile(r"^/api/cms(/.*)?$")),
     ("dorm.read", {"GET", "HEAD"}, re.compile(r"^/api/dorm(/.*)?$")),
+    # Secondary-Data Brand Image Monitor
+    ("brand_monitor.write", {"POST", "PUT", "PATCH", "DELETE"},
+     re.compile(r"^/api/brand-monitor(/.*)?$")),
+    ("brand_monitor.read", {"GET", "HEAD"},
+     re.compile(r"^/api/brand-monitor(/.*)?$")),
+    # Layoff Career-Transition Portal (managed under cms.* keys)
+    ("cms.settings.write", {"PUT", "PATCH", "DELETE"},
+     re.compile(r"^/api/layoff-portal(/.*)?$")),
+    ("cms.read", {"GET", "HEAD"},
+     re.compile(r"^/api/layoff-portal(/.*)?$")),
     # --- plan 2026-11 ---
     ("platform.settings", {"GET", "HEAD", "PUT"},
      re.compile(r"^/api/platform/llm-policy/?$")),
