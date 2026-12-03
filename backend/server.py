@@ -8474,7 +8474,8 @@ api_router.include_router(get_media_routes(db))
 # ============ DORM — หาห้อง·หาเมท มศว (roommate + room board) ============
 from routes.dorm import get_dorm_routes
 
-api_router.include_router(get_dorm_routes(db, get_current_user, get_current_user_optional))
+_dorm_router = get_dorm_routes(db, get_current_user, get_current_user_optional)
+api_router.include_router(_dorm_router)
 
 # ============ BRAND IMAGE MONITOR — Secondary-data peer comparison ============
 from routes.brand_monitor import (
@@ -8705,6 +8706,13 @@ async def startup_db_client():
             )
     except Exception as e:
         logging.warning(f"[BE-MIGRATE] Skipped startup migration: {e}")
+
+    try:
+        if hasattr(_dorm_router, "ensure_ready"):
+            await _dorm_router.ensure_ready()
+            logging.info("[DORM] Startup indexes/seed/sync ready")
+    except Exception as e:
+        logging.warning(f"[DORM] Skipped startup prewarm: {e}")
 
     try:
         from routes.cms import seed_marketing_hub_posts

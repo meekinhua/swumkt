@@ -25,6 +25,7 @@ import hashlib
 import html as _html
 import io
 import json
+import logging
 import math
 import secrets
 import smtplib
@@ -42,6 +43,8 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field, field_validator
+from pymongo import UpdateOne
+from pymongo.errors import BulkWriteError, DuplicateKeyError, OperationFailure
 
 from .dorm_agent import ensure_agent_indexes, register_dorm_agent_routes
 
@@ -1389,6 +1392,7 @@ def site_origin(request) -> str:
 # ---------------------------------------------------------------- routes
 def get_dorm_routes(db, get_current_user, get_current_user_optional):
     state = {"indexed": False, "seeded": False, "cache_ver": 0, "rcache": {}, "rlocks": {}}
+    ensure_lock = asyncio.Lock()
 
     def _bust_cache() -> None:
         state["cache_ver"] += 1
@@ -1590,46 +1594,68 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
             "vouched_personal_email": "", "vouch_claimed": False,
         }
 
+    async def _safe_index(coll, keys, **kwargs):
+        try:
+            await coll.create_index(keys, **kwargs)
+        except (OperationFailure, DuplicateKeyError) as e:
+            logging.warning("[DORM] index skipped (%s %s): %s", getattr(coll, "name", "coll"), keys, e)
+
     async def _ensure():
-        if not state["indexed"]:
-            await db.dorm_listings.create_index("id", unique=True)
-            await db.dorm_listings.create_index([("status", 1), ("expires_at", -1)])
-            await db.dorm_listings.create_index([("building_slug", 1), ("status", 1), ("expires_at", -1)])
-            await db.dorm_mates.create_index("id", unique=True)
-            await db.dorm_mates.create_index("user_id", unique=True)
-            await db.dorm_buildings.create_index("slug", unique=True)
-            await db.dorm_reviews.create_index([("building_slug", 1), ("user_id", 1)], unique=True)
-            await db.dorm_events.create_index([("target_id", 1), ("type", 1)])
-            await db.dorm_photos.create_index("id", unique=True)
-            await db.dorm_photos.create_index([("owner_id", 1), ("created_at", -1)])
-            await db.dorm_listings.create_index("ext_id", unique=True, sparse=True)
-            await db.dorm_interests.create_index([("listing_id", 1), ("user_id", 1)], unique=True)
-            await db.dorm_interests.create_index("user_id")
-            await db.dorm_verifications.create_index("user_id", unique=True)
-            await db.dorm_verifications.create_index("status")
-            await db.dorm_verify_pregrants.create_index("swu_email", unique=True)
-            await db.dorm_verify_pregrants.create_index("personal_email")
-            await db.dorm_threads.create_index("id", unique=True)
-            await db.dorm_threads.create_index("pair_key", unique=True)
-            await db.dorm_threads.create_index([("participants", 1), ("last_at", -1)])
-            await db.dorm_messages.create_index([("thread_id", 1), ("created_at", 1)])
-            await db.dorm_messages.create_index([("sender_id", 1), ("created_at", -1)])
-            await db.dorm_interests.create_index("mate_id")
-            await db.dorm_peeks.create_index([("listing_id", 1), ("anon_id", 1)], unique=True)
-            await db.dorm_gone_signals.create_index([("listing_id", 1), ("actor_key", 1)], unique=True)
-            await ensure_agent_indexes(db)
-            state["indexed"] = True
-        if not state["seeded"]:
-            # idempotent: inserts missing buildings, backfills new fields, keeps admin edits
-            await _seed_buildings()
-            state["seeded"] = True
-        sync_res = await _sync_external()
-        if sync_res and (sync_res.get("upserted") or sync_res.get("closed")):
-            _bust_cache()
-        if await _sweep_unconfirmed_native():
-            _bust_cache()
-        if await _sweep_maintenance():
-            _bust_cache()
+        needs_init = not (state["indexed"] and state["seeded"])
+        ext_fresh = (
+            state.get("ext_mtime") is not None
+            and (time.monotonic() - (state.get("ext_stat_at") or 0)) < 5
+        )
+        if needs_init or not ext_fresh:
+            async with ensure_lock:
+                if not state["indexed"]:
+                    await asyncio.gather(
+                        _safe_index(db.dorm_listings, "id", unique=True),
+                        _safe_index(db.dorm_listings, [("status", 1), ("expires_at", -1)]),
+                        _safe_index(db.dorm_listings, [("building_slug", 1), ("status", 1), ("expires_at", -1)]),
+                        _safe_index(db.dorm_mates, "id", unique=True),
+                        _safe_index(db.dorm_mates, "user_id", unique=True),
+                        _safe_index(db.dorm_buildings, "slug", unique=True),
+                        _safe_index(db.dorm_reviews, [("building_slug", 1), ("user_id", 1)], unique=True),
+                        _safe_index(db.dorm_events, [("target_id", 1), ("type", 1)]),
+                        _safe_index(db.dorm_photos, "id", unique=True),
+                        _safe_index(db.dorm_photos, [("owner_id", 1), ("created_at", -1)]),
+                        _safe_index(db.dorm_listings, "ext_id", unique=True, sparse=True),
+                        _safe_index(db.dorm_interests, [("listing_id", 1), ("user_id", 1)], unique=True),
+                        _safe_index(db.dorm_interests, "user_id"),
+                        _safe_index(db.dorm_verifications, "user_id", unique=True),
+                        _safe_index(db.dorm_verifications, "status"),
+                        _safe_index(db.dorm_verify_pregrants, "swu_email", unique=True),
+                        _safe_index(db.dorm_verify_pregrants, "personal_email"),
+                        _safe_index(db.dorm_threads, "id", unique=True),
+                        _safe_index(db.dorm_threads, "pair_key", unique=True),
+                        _safe_index(db.dorm_threads, [("participants", 1), ("last_at", -1)]),
+                        _safe_index(db.dorm_messages, [("thread_id", 1), ("created_at", 1)]),
+                        _safe_index(db.dorm_messages, [("sender_id", 1), ("created_at", -1)]),
+                        _safe_index(db.dorm_interests, "mate_id"),
+                        _safe_index(db.dorm_peeks, [("listing_id", 1), ("anon_id", 1)], unique=True),
+                        _safe_index(db.dorm_gone_signals, [("listing_id", 1), ("actor_key", 1)], unique=True),
+                        ensure_agent_indexes(db),
+                    )
+                    state["indexed"] = True
+                if not state["seeded"]:
+                    # idempotent: inserts missing buildings, backfills new fields, keeps admin edits
+                    await _seed_buildings()
+                    state["seeded"] = True
+                sync_res = await _sync_external()
+                if sync_res and (sync_res.get("upserted") or sync_res.get("closed")):
+                    _bust_cache()
+
+        try:
+            if await _sweep_unconfirmed_native():
+                _bust_cache()
+        except Exception as e:
+            logging.warning("[DORM] _sweep_unconfirmed_native error: %s", e)
+        try:
+            if await _sweep_maintenance():
+                _bust_cache()
+        except Exception as e:
+            logging.warning("[DORM] _sweep_maintenance error: %s", e)
 
     async def _sweep_unconfirmed_native(force: bool = False) -> int:
         """Auto-pauses native listings that received gone reports >= 48h ago without owner confirmation."""
@@ -1776,12 +1802,17 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
         ).to_list(10000)
         plan = plan_external_import(raw, existing, _now())
         now = _iso(_now())
+        ops = []
         for doc in plan["upsert"]:
             on_insert = {"status": "active", "featured": False, "views": 0, "contact_reveals": 0, "reports": 0, "created_at": now}
-            for k in ("status",):
-                if k in doc:
-                    on_insert.pop(k)
-            await db.dorm_listings.update_one({"ext_id": doc["ext_id"]}, {"$set": doc, "$setOnInsert": on_insert}, upsert=True)
+            if "status" in doc:
+                on_insert.pop("status", None)
+            ops.append(UpdateOne({"ext_id": doc["ext_id"]}, {"$set": doc, "$setOnInsert": on_insert}, upsert=True))
+        if ops:
+            try:
+                await db.dorm_listings.bulk_write(ops, ordered=False)
+            except BulkWriteError as bwe:
+                logging.warning("[DORM] import_external partial bulk_write errors: %s", len(bwe.details.get("writeErrors") or []))
         if plan["close"]:
             await db.dorm_listings.update_many({"ext_id": {"$in": plan["close"]}, "external": True},
                                                {"$set": {"status": "closed", "closed_reason": "missing", "closed_at": now}})
@@ -1789,25 +1820,51 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
 
     async def _seed_buildings(overwrite: bool = False) -> int:
         seed = json.loads((DATA_DIR / "dorm_buildings_seed.json").read_text(encoding="utf-8"))
-        n = 0
-        for b in seed:
-            b = BuildingIn(**b).model_dump()
+        buildings = []
+        for raw_b in seed:
+            b = BuildingIn(**raw_b).model_dump()
             b["source"] = "openchat-2026"
-            if overwrite:
-                await db.dorm_buildings.update_one({"slug": b["slug"]}, {"$set": b}, upsert=True)
-            else:
-                await db.dorm_buildings.update_one({"slug": b["slug"]}, {"$setOnInsert": b}, upsert=True)
-                # buildings seeded before minutes_to_swu existed get it once
-                await db.dorm_buildings.update_one(
-                    {"slug": b["slug"], "minutes_to_swu": {"$exists": False}},
-                    {"$set": {"minutes_to_swu": b["minutes_to_swu"], "travel_mode": b["travel_mode"],
-                              "transit": b["transit"]}})
-                # same for the project photos / official link / public review summary (an admin edit, even to [], is kept)
-                for field in ("photos", "official_url", "web_review_summary", "web_review_sources"):
-                    await db.dorm_buildings.update_one(
-                        {"slug": b["slug"], field: {"$exists": False}}, {"$set": {field: b[field]}})
-            n += 1
-        return n
+            buildings.append(b)
+        if not buildings:
+            return 0
+        if overwrite:
+            ops = [UpdateOne({"slug": b["slug"]}, {"$set": b}, upsert=True) for b in buildings]
+        else:
+            existing_map = {
+                d["slug"]: d
+                async for d in db.dorm_buildings.find(
+                    {},
+                    {
+                        "_id": 0, "slug": 1, "minutes_to_swu": 1,
+                        "photos": 1, "official_url": 1,
+                        "web_review_summary": 1, "web_review_sources": 1,
+                    },
+                )
+            }
+            ops = []
+            for b in buildings:
+                cur = existing_map.get(b["slug"])
+                if cur is None:
+                    ops.append(UpdateOne({"slug": b["slug"]}, {"$setOnInsert": b}, upsert=True))
+                else:
+                    patch = {}
+                    if "minutes_to_swu" not in cur:
+                        patch.update({
+                            "minutes_to_swu": b["minutes_to_swu"],
+                            "travel_mode": b["travel_mode"],
+                            "transit": b["transit"],
+                        })
+                    for field in ("photos", "official_url", "web_review_summary", "web_review_sources"):
+                        if field not in cur:
+                            patch[field] = b[field]
+                    if patch:
+                        ops.append(UpdateOne({"slug": b["slug"]}, {"$set": patch}))
+        if ops:
+            try:
+                await db.dorm_buildings.bulk_write(ops, ordered=False)
+            except BulkWriteError as bwe:
+                logging.warning("[DORM] _seed_buildings partial bulk_write errors: %s", len(bwe.details.get("writeErrors") or []))
+        return len(buildings)
 
     def _active_q():
         return {"status": {"$in": ["active", "reserved"]}, "expires_at": {"$gt": _iso(_now())}}
@@ -3805,4 +3862,5 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
         "_bust_cache": _bust_cache,
     })
 
+    dorm_router.ensure_ready = _ensure
     return dorm_router

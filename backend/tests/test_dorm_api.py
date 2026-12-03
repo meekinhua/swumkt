@@ -1456,5 +1456,24 @@ def test_seo_sitemap_og_and_multi_campus_support():
     assert 'rel="canonical"' in ob.text and "/dorm/buildings/life-asoke" in ob.text
 
 
+def test_dorm_concurrent_public_endpoints():
+    from concurrent.futures import ThreadPoolExecutor
+
+    endpoints = [
+        f"{BASE}/dorm/stats",
+        f"{BASE}/dorm/buildings",
+        f"{BASE}/dorm/listings?limit=600&sort=recommended",
+        f"{BASE}/dorm/mates?limit=200&sort=new",
+    ]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda u: requests.get(u, timeout=20), endpoints))
+    for u, r in zip(endpoints, results):
+        assert r.status_code == 200, f"{u} -> {r.status_code}: {r.text[:200]}"
+    b_data = results[1].json()
+    l_data = results[2].json()
+    assert len(b_data.get("items") or []) >= 100
+    assert len(l_data.get("items") or []) > 0
+
+
 
 
