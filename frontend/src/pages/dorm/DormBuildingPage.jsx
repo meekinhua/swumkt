@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import DormLayout, {
-  ARCHIVE_NOTE, Avatar, ChatList, Empty, ListingCard, Minutes, ProjectGallery, ReportButton, Skeleton, Stars, Verified, buildingArt, lowestPrice,
+  ARCHIVE_NOTE, Avatar, ChatList, Empty, ListingCard, Minutes, ProjectGallery, ReportButton, Skeleton, Stars, Verified, buildingArt, isListingOnlyBuilding, lowestPrice,
   modeLabel, ppRangeText, ppShape, useShell, zoneShort,
 } from './DormLayout';
 import { API, authHeaders, baht, directionsUrl, errMsg, labelOf, loadBuildings, mapsUrl, thDate, useDormMeta } from './dormApi';
@@ -257,7 +257,7 @@ export default function DormBuildingPage() {
   // Header prices, each with its source: "จากประกาศตอนนี้" (live rooms) and "เคยเห็นในแชท" (old ads), else
   // the hand-written price note. The note is hidden from the chat box once the archive has priced ads.
   // a current "from" price far from the chat range: say why, quietly (room type and how many share)
-  const farApart = !!(lowest?.per && chatRange && chatPP.min && chatPP.max && (lowest.n < chatPP.min * 0.7 || lowest.n > chatPP.max * 1.4));
+  const farApart = !!(lowest?.minPer && chatRange && chatPP.min && chatPP.max && (lowest.minPer < chatPP.min * 0.7 || lowest.minPer > chatPP.max * 1.4));
   const priceSeen = !chatRange && /\d[\d,]{3,}/.test(b.price_seen || '') ? b.price_seen : '';
   const zoneName = zoneShort(labelOf(meta?.zones, b.zone));
   const typeLabel = TYPE[b.type] || '';
@@ -267,7 +267,7 @@ export default function DormBuildingPage() {
     b.name,
     typeLabel && zoneName ? `${typeLabel} โซน${zoneName}` : zoneName,
     b.minutes_to_swu && `เดินทางไป${bCamp.short_th} ~${b.minutes_to_swu} นาที`,
-    lowest?.n ? `ห้องว่างเริ่มต้น ${baht(lowest.n)} ${lowest.per ? 'บาท/คน/เดือน' : 'บาท/เดือน'}` : (priceSeen || chatRange),
+    lowest?.total ? `ห้องว่างเริ่มต้น ทั้งห้อง ${baht(lowest.total)} บาท/เดือน${lowest.minPer ? ` (หาร ${lowest.minN} เริ่มคนละ ${baht(lowest.minPer)} บาท)` : ' (อยู่คนเดียว)'}` : (priceSeen || chatRange),
     b.review_count > 0 && b.overall ? `คะแนน ${b.overall}/5 (${b.review_count} รีวิว)` : '',
     b.web_review_summary,
   ].filter(Boolean).join(' · ').slice(0, 160);
@@ -287,7 +287,7 @@ export default function DormBuildingPage() {
 
   return (
     <DormLayout title={bTitle} description={bDesc} canonical={canonicalUrl(`/dorm/buildings/${b.slug}`)} image={bImg}
-                jsonLd={buildingJsonLd(b, bCamp, lowest?.n)}>
+                jsonLd={buildingJsonLd(b, bCamp, lowest?.total)}>
       {back}
       <header className="dm-bhead">
         <div className="dm-bbanner">
@@ -319,7 +319,7 @@ export default function DormBuildingPage() {
               <>
                 {(b.pros?.length > 0 || b.cons?.length > 0) && (
                   <button type="button" className="dm-textbtn dm-bnorev" onClick={() => setTab('reviews')}>
-                    สรุปรีวิว {(b.pros?.length || 0) + (b.cons?.length || 0)} ประเด็น
+                    {isListingOnlyBuilding(b) ? 'ข้อมูลจากประกาศ' : `สรุปรีวิว ${(b.pros?.length || 0) + (b.cons?.length || 0)} ประเด็น`}
                   </button>
                 )}
                 <button type="button" className="dm-textbtn dm-bnorev" onClick={write}>+ เขียนรีวิว</button>
@@ -329,8 +329,10 @@ export default function DormBuildingPage() {
           </div>
           {lowest && (
             <div className="dm-bprice">
-              {lowest.per ? <><b>เริ่ม {baht(lowest.n)}</b><span>บาท/คน/เดือน</span></>
-                : <><span>ทั้งห้อง</span><b>~{baht(lowest.n)}</b><span>บาท/เดือน</span></>}
+              <span>ทั้งห้องเริ่ม</span><b>{baht(lowest.total)}</b><span>บาท/เดือน</span>
+              <span className="dm-bprice-split">
+                {lowest.minPer ? `หาร ${lowest.minN} · เริ่มคนละ ${baht(lowest.minPer)} ฿` : 'อยู่คนเดียว'}
+              </span>
               <span className="dm-bprice-src">จากประกาศตอนนี้</span>
             </div>
           )}
@@ -382,7 +384,7 @@ export default function DormBuildingPage() {
 
             <div className="dm-box dm-chatbox">
               <div className="dm-chatbox-head">
-                <b>{b.web_review_summary ? 'สรุปจากแชทและรีวิวสาธารณะ' : 'สรุปจากแชทกลุ่ม'}</b>
+                <b>{isListingOnlyBuilding(b) ? 'สรุปข้อมูลจากประกาศ' : b.web_review_summary ? 'สรุปจากแชทและรีวิวสาธารณะ' : 'สรุปจากแชทกลุ่ม'}</b>
                 <span className="dm-pill line">ข้อมูลอ้างอิง</span>
               </div>
               {b.transit && <p className="dm-chatline"><TrainFront size={16} aria-hidden="true" /><span>{b.transit}</span></p>}
@@ -458,7 +460,7 @@ export default function DormBuildingPage() {
           {(b.web_review_summary || b.pros?.length > 0 || b.cons?.length > 0) && (
             <div className="dm-box dm-chatbox" style={{ marginBottom: 16 }}>
               <div className="dm-chatbox-head">
-                <b>สรุปรีวิวสาธารณะ</b>
+                <b>{isListingOnlyBuilding(b) ? 'สรุปข้อมูลจากประกาศ' : 'สรุปรีวิวสาธารณะ'}</b>
                 <span className="dm-pill line">ข้อมูลอ้างอิง</span>
               </div>
               {b.web_review_summary && <p className="dm-webrev-sum">{b.web_review_summary}</p>}

@@ -101,6 +101,7 @@ export default function DormRoomsPage() {
   const [params, setParams] = useSearchParams();
   const [sheet, setSheet] = useState(false);
   const f = Object.fromEntries(FIELDS.map((k) => [k, params.get(k) || '']));
+  const [qText, setQText] = useState(f.q);
   const apiQs = FIELDS.filter((k) => f[k]).map((k) => `${k}=${encodeURIComponent(f[k])}`).join('&');
   const [data, setData] = useState(() => (lastList && lastList.qs === apiQs ? lastList.data : null));
   const [loading, setLoading] = useState(false);
@@ -122,7 +123,7 @@ export default function DormRoomsPage() {
     // signed in: the cards also say which rooms you pressed interest on
     // the whole result set (a few hundred at most), so look-alike rooms group honestly and none is cut off
     const q = Object.fromEntries(new URLSearchParams(apiQs));
-    axios.get(`${API}/listings`, { params: { ...q, sort: q.sort || 'recommended', limit: 500 }, ...authHeaders(token), signal: ctl.signal })
+    axios.get(`${API}/listings`, { params: { ...q, sort: q.sort || 'recommended', limit: 600 }, ...authHeaders(token), signal: ctl.signal })
       .then((r) => { lastList = { qs: apiQs, data: r.data }; setData(r.data); setLoading(false); })
       .catch((e) => { if (!axios.isCancel(e)) { setErr(true); setLoading(false); } });
     return () => ctl.abort();
@@ -180,6 +181,14 @@ export default function DormRoomsPage() {
   };
   const set = (k, v) => setMany({ [k]: v });
   const flip = (k, v) => set(k, live()[k] === v ? '' : v);
+  useEffect(() => { setQText(f.q); }, [f.q]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const v = qText.trim();
+      if (v !== (live().q || '')) set('q', v);
+    }, 280);
+    return () => clearTimeout(t);
+  }, [qText]);
 
   const items = data ? data.items : null;
   const total = data ? data.total : null;
@@ -197,6 +206,7 @@ export default function DormRoomsPage() {
   const extra = [
     f.zone && { k: ['zone'], label: zoneShort(labelOf(meta?.zones, f.zone)) },
     (f.min_price || f.max_price) && { k: ['min_price', 'max_price'], label: `งบ ${budgetLabel}` },
+    f.gender && { k: ['gender'], label: labelOf(GENDERS, f.gender) },
     f.amenity && f.amenity !== 'walk_swu' && { k: ['amenity'], label: labelOf(meta?.amenities, f.amenity) },
     f.q && { k: ['q'], label: `“${f.q}”` },
     f.include_closed === '1' && { k: ['include_closed'], label: 'รวมห้องที่ออกไปแล้ว' },
@@ -263,6 +273,13 @@ export default function DormRoomsPage() {
         <div style={{ minWidth: 0 }}>
           <div ref={sentinel} className="dm-strip-sentinel" aria-hidden="true" />
           <div className={`dm-strip ${stuck ? 'is-stuck' : ''}`}>
+            <div className="dm-search-input dm-bsearch">
+              <Search size={17} aria-hidden="true" />
+              <input type="search" value={qText} onChange={(e) => setQText(e.target.value)}
+                     placeholder="ค้นชื่อตึก โซน หรือ MRT / ARL / เลี้ยงสัตว์ / หอพักหญิง" aria-label="ค้นหาห้องว่าง" enterKeyHint="search"
+                     onKeyDown={(e) => { if (e.key === 'Enter') { set('q', qText.trim()); e.currentTarget.blur(); } }} />
+              {qText && <button type="button" className="dm-bsearch-x" onClick={() => { setQText(''); set('q', ''); }} aria-label="ล้างคำค้น"><X size={16} aria-hidden="true" /></button>}
+            </div>
             <div ref={kindsRef} className="dm-kinds dm-fade-x">
               <Seg value={f.kind || 'all'} onChange={(v) => set('kind', v === 'all' ? '' : v)} label="ประเภทประกาศ" options={kinds} />
             </div>

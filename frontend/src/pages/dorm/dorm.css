@@ -374,13 +374,17 @@
 .dm-card-tl { position: absolute; left: 10px; top: 10px; right: 58px; display: flex; gap: 6px; flex-wrap: wrap; }
 .dm-card-tr { position: absolute; right: 4px; top: 4px; }
 .dm-price-pill {
-  position: absolute; left: 10px; bottom: 10px; background: #fff; color: var(--ink); border-radius: 12px;
-  padding: 3px 10px 3px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.45;
-  box-shadow: 0 2px 8px rgba(20, 33, 61, .12);
+  position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); background: rgba(255, 255, 255, .96); color: var(--ink);
+  border-radius: 12px; padding: 4px 10px 5px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.3;
+  box-shadow: 0 2px 10px rgba(20, 33, 61, .16); display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
 }
-.dm-price-pill b { font-family: var(--display); font-size: 19px; font-weight: 600; margin-right: 2px; }
+.dm-price-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 3px; }
+.dm-price-pill b { font-family: var(--display); font-size: 18px; font-weight: 600; }
 /* whole-room price: dark pill so it never reads as a per-person price */
-.dm-price-pill.is-whole { background: var(--ink); color: #fff; }
+.dm-price-pill.is-whole { background: rgba(20, 33, 61, .92); color: #fff; }
+.dm-price-sub { font-size: 11px; font-weight: 500; opacity: .92; line-height: 1.25; }
+.dm-price-pill.is-whole .dm-price-sub { color: #BDEBE8; }
+.dm-price-pill.is-per .dm-price-sub { color: var(--ink-2); }
 .dm-card-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
 .dm-card-title {
   font-size: 17px !important; font-weight: 500; line-height: 1.35 !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
@@ -420,9 +424,10 @@
 .dm-bc-name { font-family: var(--display); font-weight: 500; font-size: 16px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .dm-bc-sub { font-size: 13px; color: var(--mute); line-height: 1.45; }
 .dm-bc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: var(--ink-2); }
-.dm-bc-foot { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; font-size: 13px; }
-.dm-bc-price { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
-.dm-bc-price small { font-weight: 400; color: var(--ink-2); font-size: 12px; }
+.dm-bc-foot { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 8px; font-size: 13px; }
+.dm-bc-price { display: inline-flex; flex-direction: column; align-items: flex-end; text-align: right; margin-left: auto; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.3; }
+.dm-bc-price small { font-weight: 400; color: var(--ink-2); font-size: 11.5px; }
+.dm-bc-price .dm-bc-split { font-weight: 600; color: var(--khlong-ink); font-size: 11.5px; }
 .dm-bc-none { color: var(--mute); font-size: 13px; }
 .dm-bgrid { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 768px) { .dm-bgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }

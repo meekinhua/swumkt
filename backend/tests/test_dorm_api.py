@@ -278,7 +278,7 @@ def test_og_preview_has_title_price_photo_and_escapes(ctx):
     h = requests.get(f"{BASE}/dorm/og/rooms/{lid}").text
     assert 'property="og:title" content="ทดสอบ รูปในประกาศ"' in h
     # a transfer is rented as a whole: the whole rent leads, the split is the option
-    assert "15,000 บาท/เดือน หารได้ 3 คนละ 5,000" in h and "บาท/คน/เดือน" not in h
+    assert "ทั้งห้อง 15,000 บาท/เดือน (หาร 3 คนละ 5,000)" in h and "บาท/คน/เดือน" not in h
     assert f'og:image" content="http' in h and ctx["photo"] in h
     assert f"/dorm/rooms/{lid}" in h and "secret-line-id" not in h
     evil = requests.post(f"{BASE}/dorm/listings", json={**LISTING, "title": '"><script>x()</script>'}, headers=ctx["a"]).json()["id"]
@@ -573,8 +573,8 @@ def test_recommended_sort_puts_native_first_and_mixes_external_grades(ix):
         }
         assert len(tiers) >= 3
         assert len({x.get("building_slug") for x in top8 if x.get("building_slug")}) >= 6
-        # sort=price remains strictly ascending by price_per_person
-        by_price = [x["price_per_person"] for x in requests.get(f"{BASE}/dorm/listings", params={"sort": "price", "limit": 300}).json()["items"] if x.get("external") and not x.get("featured")]
+        # sort=price remains strictly ascending by the headline price displayed on cards
+        by_price = [(x["price_total"] if x.get("whole_first") else x["price_per_person"]) for x in requests.get(f"{BASE}/dorm/listings", params={"sort": "price", "limit": 300}).json()["items"] if x.get("external") and not x.get("featured")]
         assert by_price == sorted(by_price)
         page = requests.get(f"{BASE}/dorm/listings", params={"sort": "recommended", "limit": 10, "skip": 10}).json()["items"]
         assert [x["id"] for x in page] == [x["id"] for x in items[10:20]]

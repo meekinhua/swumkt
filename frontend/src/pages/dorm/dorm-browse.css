@@ -105,9 +105,13 @@
 }
 @media (min-width: 1024px) { .dorm-root .dm-dtitle { font-size: 28px; } }
 .dm-dprice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
-.dm-dprice-n { display: inline-flex; align-items: baseline; gap: 6px; }
+.dm-dprice-group { display: flex; flex-direction: column; gap: 4px; }
+.dm-dprice-n { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; }
+.dm-dprice-k { font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .dm-dprice-n b { font-family: var(--display); font-weight: 600; font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--ink); }
 .dm-dprice-n span { color: var(--ink-2); font-size: 15px; }
+.dm-dprice-split { display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 600; color: var(--khlong-ink); background: var(--khlong-tint); padding: 3px 10px; border-radius: 999px; align-self: flex-start; }
+.dm-dprice-split.is-match { background: var(--mint-tint, #E4F5EB); color: #17683F; }
 .dm-detail-where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; color: var(--ink-2); font-size: 15px; }
 .dm-detail-where svg { color: var(--khlong); }
 .dorm-root .dm-detail-where a { font-weight: 600; }
@@ -245,6 +249,7 @@
 .dm-bprice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 12px; }
 .dm-bprice b { font-family: var(--display); font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dm-bprice span { color: var(--ink-2); font-size: 15px; }
+.dorm-root .dm-bprice .dm-bprice-split { font-size: 13.5px; font-weight: 600; color: var(--ink); background: var(--mint-tint, #E4F5EB); border-radius: 999px; padding: 1px 10px; line-height: 1.65; align-self: center; }
 .dorm-root .dm-bprice .dm-bprice-src { font-size: 12.5px; font-weight: 600; color: var(--khlong-ink); background: var(--khlong-tint); border-radius: 999px; padding: 0 8px; line-height: 1.7; align-self: center; }
 .dm-bprice.is-second { margin-top: 4px; }
 .dm-bprice.is-second b { font-size: 18px; color: var(--ink-2); }

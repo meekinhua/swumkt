@@ -9,6 +9,7 @@ import { API, labelOf, useDormMeta } from './dormApi';
 import { breadcrumbJsonLd, campusOf, canonicalUrl, collectionJsonLd } from './dormSeo';
 
 const TYPE = { condo: 'คอนโด', apartment: 'อพาร์ตเมนต์', dorm: 'หอพัก' };
+const TYPES = [{ id: '', label: 'ทุกประเภท' }, { id: 'condo', label: 'คอนโด' }, { id: 'apartment', label: 'อพาร์ตเมนต์' }, { id: 'dorm', label: 'หอพัก' }];
 const ART = '/dorm/illustrations';
 // nearest first; buildings without a travel estimate go last, then busier ones first
 const byMinutes = (a, b) => (a.minutes_to_swu || 999) - (b.minutes_to_swu || 999)
@@ -19,6 +20,7 @@ export default function DormBuildingsPage() {
   // zone and search live in the URL (replace, not push), so back from a building returns to the same list
   const [params, setParams] = useSearchParams();
   const zone = params.get('zone') || '';
+  const btype = params.get('type') || '';
   const q = params.get('q') || '';
   const [text, setText] = useState(q);
   // build from the live URL: router navigations render in a transition, so `params` may be a render behind
@@ -28,6 +30,7 @@ export default function DormBuildingsPage() {
     setParams(n, { replace: true });
   };
   const setZone = (v) => setUrl({ zone: v });
+  const setBtype = (v) => setUrl({ type: v });
   const setQ = (v) => { if (v !== (new URLSearchParams(window.location.search).get('q') || '')) setUrl({ q: v }); };
   const [items, setItems] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -53,8 +56,8 @@ export default function DormBuildingsPage() {
   }, [zone, q, retry]);
   // lowest active price per building (per person when shared), from the same public listings feed
   useEffect(() => {
-    // the whole feed (max 500, like the rooms page), so no building's cheapest room is cut off
-    axios.get(`${API}/listings`, { params: { limit: 500, sort: 'price' } }).then((r) => {
+    // the whole feed (max 600, like the rooms page), so no building's cheapest room is cut off
+    axios.get(`${API}/listings`, { params: { limit: 600, sort: 'price' } }).then((r) => {
       const by = {};
       r.data.items.forEach((x) => { if (x.building_slug) (by[x.building_slug] = by[x.building_slug] || []).push(x); });
       setLowest(Object.fromEntries(Object.entries(by).map(([k, v]) => [k, lowestPrice(v)])));
@@ -68,8 +71,9 @@ export default function DormBuildingsPage() {
     return () => io.disconnect();
   }, []);
 
-  const zones = [{ id: '', label: 'ทุกโซน' }, ...(meta?.zones || []).filter((z) => z.id !== 'other').map((z) => ({ id: z.id, label: zoneShort(z.label), dot: zoneDot(z.id) }))];
-  const clear = () => { setText(''); setUrl({ q: '', zone: '' }); };
+  const zones = [{ id: '', label: 'ทุกโซน' }, ...(meta?.zones || []).map((z) => ({ id: z.id, label: zoneShort(z.label), dot: zoneDot(z.id) }))];
+  const clear = () => { setText(''); setUrl({ q: '', zone: '', type: '' }); };
+  const visibleItems = items ? (btype ? items.filter((b) => b.type === btype) : items) : null;
 
   let body;
   if (err && !items) {
@@ -79,12 +83,12 @@ export default function DormBuildingsPage() {
         เน็ตอาจหลุดไปแป๊บหนึ่ง ลองโหลดใหม่ได้เลย
       </Empty>
     );
-  } else if (!items) {
+  } else if (!visibleItems) {
     body = <div className="dm-bgrid" aria-busy="true" aria-label="กำลังโหลด">{[0, 1, 2, 3, 4, 5].map((i) => <SkeletonBuildingCard key={i} tall />)}</div>;
-  } else if (items.length) {
+  } else if (visibleItems.length) {
     body = (
       <div className={`dm-bgrid ${loading ? 'is-stale' : ''}`} aria-busy={loading}>
-        {items.map((b, i) => (
+        {visibleItems.map((b, i) => (
           <BuildingCard key={b.slug} b={b} tall i={Math.min(i, 6)} priceFrom={lowest[b.slug]}
                         sub={[TYPE[b.type], zoneShort(labelOf(meta?.zones, b.zone))].filter(Boolean).join(', ')} />
         ))}
@@ -92,7 +96,7 @@ export default function DormBuildingsPage() {
     );
   } else {
     body = (
-      <Empty title={q ? `ไม่เจอตึก “${q}”` : 'ยังไม่มีตึกในโซนนี้'} art={`${ART}/bldg-apartment.svg`} className={loading ? 'is-stale' : ''}
+      <Empty title={q ? `ไม่เจอตึก “${q}”` : 'ยังไม่มีตึกตรงเงื่อนไขนี้'} art={`${ART}/bldg-apartment.svg`} className={loading ? 'is-stale' : ''}
              action={<button type="button" className="dm-btn dm-btn-tint" onClick={clear}>ดูทุกตึก</button>}>
         ตึกที่ไม่มีในคู่มือ ยัง<Link to="/dorm/post">ลงประกาศ</Link>โดยพิมพ์ชื่อตึกเองได้
       </Empty>
@@ -117,11 +121,14 @@ export default function DormBuildingsPage() {
                  onKeyDown={(e) => { if (e.key === 'Enter') { setQ(text.trim()); e.currentTarget.blur(); } }} />
           {text && <button type="button" className="dm-bsearch-x" onClick={() => setText('')} aria-label="ล้างคำค้น"><X size={16} aria-hidden="true" /></button>}
         </div>
-        <ChipRow options={zones} value={zone} onChange={setZone} label="โซน" className="dm-bzones" />
+        <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
+          <ChipRow options={TYPES} value={btype} onChange={setBtype} label="ประเภทที่พัก" className="dm-bzones" />
+          <ChipRow options={zones} value={zone} onChange={setZone} label="โซน" className="dm-bzones" />
+        </div>
       </div>
 
       <div className="dm-countline">
-        <span className="dm-count">{items ? <><b>{items.length}</b> ตึก{items.length > 1 && <span className="dm-muted dm-small">เรียงจากใกล้ มศว</span>}</> : <span className="dm-muted">กำลังโหลด</span>}{loading && items && <i className="dm-spin" aria-hidden="true" />}</span>
+        <span className="dm-count">{visibleItems ? <><b>{visibleItems.length}</b> ตึก{visibleItems.length > 1 && <span className="dm-muted dm-small">เรียงจากใกล้ มศว</span>}</> : <span className="dm-muted">กำลังโหลด</span>}{loading && visibleItems && <i className="dm-spin" aria-hidden="true" />}</span>
       </div>
 
       {body}

@@ -334,40 +334,41 @@ export const splitOf = (x) => {
   const n = Math.max(1, Number(x.people_total) || 1);
   return { total, n, per: x.price_per_person || Math.round(total / n) };
 };
-// The whole-room rent is the headline for a room for one (single_room) and for every listing posted on the site
-// except "มีห้องแล้ว หาเมท" (a landlord's room, a transfer, a short stay are rented whole; splitting is an option).
-// Shared rooms lead with the per-person price. Server flag whole_first; the post form preview has none, so the
-// same rule runs here (backend whole_first()).
-export const wholeFirst = (x) => (x?.whole_first != null ? !!x.whole_first
-  : x?.external ? !!x.single_room : (x?.kind || 'mate_wanted') !== 'mate_wanted');
+// Whole-room rent is the headline for every listing rented as a whole unit (all external listings,
+// landlord rooms, contract transfers and short stays). Only "มีห้องแล้ว หาเมท" leads with per-person rent.
+export const wholeFirst = (x) => (x?.whole_first != null ? !!x.whole_first : (x?.kind || 'mate_wanted') !== 'mate_wanted');
 // A room whose whole rent is the headline that a per-person budget found only through a split: its whole rent is
 // over the budget, so the card must say the split is what matches.
 export const matchesBySharing = (x, maxPrice) => {
   const sp = splitOf(x);
   return !!(sp && sp.n > 1 && wholeFirst(x) && Number(maxPrice) > 0 && sp.total > Number(maxPrice));
 };
-// Every price on the site in one shape: { head, unit, unitLong, tag, sub: { lead, per } | { text }, match, aria }.
-//   shared:          7,500 ฿/คน/ด.        sub "ทั้งห้อง 15,000 หาร 2"
-//   room for one:    6,500 ฿/ด. อยู่คนเดียว  sub "หรือหาร 2 คนละ 3,250" (or "ตรงงบเมื่อหาร 2 คนละ ..." when the budget needs it)
-//   posted, max 1:   7,000 ฿/ด.           no sub
-//   posted, max 2+: 14,000 ฿/ด.           sub "หารได้ 2 คนละ 7,000"
+// Every price on the site always shows BOTH full-room rent and split price clearly:
+// { head, headLabel, unit, unitLong, splitLabel, tag, sub: { lead, per } | { text }, match, aria }.
 export const priceView = (x, budgetMax) => {
   const sp = splitOf(x);
   if (!sp) return null;
   if (wholeFirst(x)) {
     const single = !!x.single_room || sp.n < 2;
     const match = matchesBySharing(x, budgetMax);
-    const lead = sp.n < 2 ? '' : match ? `ตรงงบเมื่อหาร ${sp.n} คนละ` : x.single_room ? `หรือหาร ${sp.n} คนละ` : `หารได้ ${sp.n} คนละ`;
+    const lead = sp.n < 2 ? '' : match ? `ตรงงบเมื่อหาร ${sp.n} คนละ` : x.single_room ? `หรือหาร ${sp.n} · คนละ` : `หาร ${sp.n} · คนละ`;
+    const splitLabel = sp.n < 2
+      ? 'อยู่คนเดียว'
+      : `${x.single_room ? 'หรือหาร' : 'หาร'} ${sp.n} · คนละ ${baht(sp.per)} ฿`;
     return {
-      head: sp.total, unit: '฿/ด.', unitLong: 'บาท/เดือน', tag: single ? 'อยู่คนเดียว' : '', match,
+      head: sp.total, headLabel: 'ทั้งห้อง', unit: '฿/ด.', unitLong: 'บาท/เดือน',
+      splitLabel, tag: '', match,
       sub: lead ? { lead, per: sp.per } : null,
-      aria: `${baht(sp.total)} บาทต่อเดือน${single ? ' อยู่คนเดียว' : ''}${lead ? ` ${lead} ${baht(sp.per)}` : ''}`,
+      aria: `ทั้งห้อง ${baht(sp.total)} บาทต่อเดือน ${sp.n < 2 ? 'อยู่คนเดียว' : `${lead} ${baht(sp.per)} บาท`}`,
     };
   }
   return {
-    head: sp.per, unit: sp.n > 1 ? '฿/คน/ด.' : '฿/ด.', unitLong: sp.n > 1 ? 'บาท/คน/เดือน' : 'บาท/เดือน', tag: '', match: false,
+    head: sp.per, headLabel: sp.n > 1 ? 'คนละ' : 'ทั้งห้อง',
+    unit: sp.n > 1 ? '฿/คน/ด.' : '฿/ด.', unitLong: sp.n > 1 ? 'บาท/คน/เดือน' : 'บาท/เดือน',
+    splitLabel: sp.n > 1 ? `ทั้งห้อง ${baht(sp.total)} ฿ · หาร ${sp.n} คน` : 'อยู่คนเดียว',
+    tag: '', match: false,
     sub: sp.n > 1 ? { text: `ทั้งห้อง ${baht(sp.total)} หาร ${sp.n}` } : null,
-    aria: sp.n > 1 ? `คนละ ${baht(sp.per)} บาทต่อเดือน ทั้งห้อง ${baht(sp.total)} หาร ${sp.n}` : `${baht(sp.total)} บาทต่อเดือน`,
+    aria: sp.n > 1 ? `คนละ ${baht(sp.per)} บาทต่อเดือน ทั้งห้อง ${baht(sp.total)} หาร ${sp.n}` : `ทั้งห้อง ${baht(sp.total)} บาทต่อเดือน`,
   };
 };
 // The same price as one line of text (share text, OpenChat caption, interest sheet); mirrors backend price_text().
@@ -375,10 +376,10 @@ export const priceLine = (x) => {
   const sp = splitOf(x);
   if (!sp) return '';
   if (wholeFirst(x)) {
-    if (sp.n < 2) return `${baht(sp.total)} บาท/เดือน`;
-    return `${baht(sp.total)} บาท/เดือน ${x.single_room ? 'อยู่คนเดียว หรือหาร' : 'หารได้'} ${sp.n} คนละ ${baht(sp.per)}`;
+    if (sp.n < 2) return `ทั้งห้อง ${baht(sp.total)} บาท/เดือน (อยู่คนเดียว)`;
+    return `ทั้งห้อง ${baht(sp.total)} บาท/เดือน (${x.single_room ? 'หรือหาร' : 'หาร'} ${sp.n} คนละ ${baht(sp.per)})`;
   }
-  return sp.n > 1 ? `${baht(sp.per)} บาท/คน/เดือน (ทั้งห้อง ${baht(sp.total)} หาร ${sp.n})` : `${baht(sp.total)} บาท/เดือน`;
+  return sp.n > 1 ? `คนละ ${baht(sp.per)} บาท/คน/เดือน (ทั้งห้อง ${baht(sp.total)} หาร ${sp.n})` : `ทั้งห้อง ${baht(sp.total)} บาท/เดือน`;
 };
 
 /* ---------------------------------------------------------------- "someone is interested in my listing" marker */

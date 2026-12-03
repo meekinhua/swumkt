@@ -118,9 +118,9 @@ def test_digest_price_follows_the_listing_kind():
             dict(id="B", kind="room", zone="asoke", price_total=14000, people_total=2, price_per_person=7000, move_in="2027-01-01"),
             dict(id="C", kind="mate_wanted", zone="asoke", price_total=15000, people_total=2, price_per_person=7500, move_in="2027-01-01")]
     text = D.build_digest(rows, [], "https://x.org", since)
-    assert "7,000 บาท/เดือน, เข้า" in text and "หาร 2 คนละ 3,500" not in text
-    assert "14,000 บาท/เดือน หารได้ 2 คนละ 7,000" in text
-    assert "7,500 บาท/คน/เดือน (ทั้งห้อง 15,000 หาร 2)" in text
+    assert "ทั้งห้อง 7,000 บาท/เดือน (อยู่คนเดียว), เข้า" in text and "หาร 2 คนละ 3,500" not in text
+    assert "ทั้งห้อง 14,000 บาท/เดือน (หาร 2 คนละ 7,000)" in text
+    assert "คนละ 7,500 บาท/คน/เดือน (ทั้งห้อง 15,000 หาร 2)" in text
 
 
 def test_digest_truncates_long_lists_and_handles_empty_week():
@@ -305,7 +305,8 @@ def _raw(*rows):
 
 
 def test_default_share_by_bedrooms():
-    assert [D.default_share(b) for b in (0, 1, 2, 3, 5, None)] == [2, 2, 3, 4, 4, 2]
+    assert [D.default_share(b) for b in (0, 1, 2, 3, 5, None)] == [2, 2, 2, 3, 3, 2]
+    assert D.default_share(1, 16) == 1 and D.default_share(0, 18) == 1 and D.default_share(2, 50) == 2
 
 
 def test_external_row_is_whitelisted_facts_only():
@@ -404,13 +405,15 @@ def test_gender_only_listing_refuses_the_other_gender():
 def test_whole_room_price_leads_for_rooms_rented_as_a_whole():
     assert D.whole_first({"kind": "room"}) and D.whole_first({"kind": "transfer"}) and D.whole_first({"kind": "short_term"})
     assert not D.whole_first({"kind": "mate_wanted"})
-    assert not D.whole_first({"external": True, "kind": "room", "single_room": False})
+    assert D.whole_first({"external": True, "kind": "room", "single_room": False})
     assert D.whole_first({"external": True, "kind": "room", "single_room": True})
-    assert D.price_text({"kind": "room", "price_total": 7000, "people_total": 1}) == "7,000 บาท/เดือน"
+    assert D.price_text({"kind": "room", "price_total": 7000, "people_total": 1}) == "ทั้งห้อง 7,000 บาท/เดือน (อยู่คนเดียว)"
     assert D.price_text({"external": True, "kind": "room", "price_total": 6500, "people_total": 2, "price_per_person": 3250},
-                        single=True) == "6,500 บาท/เดือน อยู่คนเดียว หรือหาร 2 คนละ 3,250"
+                        single=True) == "ทั้งห้อง 6,500 บาท/เดือน (หรือหาร 2 คนละ 3,250)"
     assert D.price_text({"external": True, "kind": "room", "price_total": 15000, "people_total": 2,
-                         "price_per_person": 7500}) == "7,500 บาท/คน/เดือน (ทั้งห้อง 15,000 หาร 2)"
+                         "price_per_person": 7500}) == "ทั้งห้อง 15,000 บาท/เดือน (หาร 2 คนละ 7,500)"
+    assert D.price_text({"kind": "mate_wanted", "price_total": 15000, "people_total": 2,
+                         "price_per_person": 7500}) == "คนละ 7,500 บาท/คน/เดือน (ทั้งห้อง 15,000 หาร 2)"
 
 
 def test_recommended_order_is_featured_then_native_newest_then_external_cheapest():
@@ -466,8 +469,10 @@ def test_single_room_flag():
     assert D.is_single_room({**studio, "size_sqm": 40}, "apartment")         # any studio in an apartment / dorm
     assert D.is_single_room({**studio, "size_sqm": None}, "dorm")
     assert not D.is_single_room({**studio, "size_sqm": None}, "condo")       # size unknown in a condo
-    assert not D.is_single_room({**studio, "bedrooms": 1, "size_sqm": 20})   # a bedroom of its own
+    assert not D.is_single_room({**studio, "bedrooms": 1, "size_sqm": 20})   # a bedroom of its own >= 20 sqm
     assert not D.is_single_room({**studio, "bedrooms": None, "size_sqm": 20})
+    assert D.is_single_room({**studio, "bedrooms": 1, "size_sqm": 16})       # strictly < 20 sqm is always solo
+    assert D.is_single_room({**studio, "bedrooms": None, "size_sqm": 18})
     # normal posts: same rule, but a "looking for a mate" ad or a 3-way split the poster chose is never single
     own = {"kind": "room", "bedrooms": 0, "size_sqm": 24, "people_total": 2}
     assert D.is_single_room(own) and D.is_single_room({**own, "people_total": 1})
@@ -580,3 +585,38 @@ def test_maybe_gone_external_ranks_behind_clean_external_rooms():
         {"id": "g1", "external": True, "price_per_person": 3000, "is_gone": True, "closed_at": "2026-11-26"},
     ]
     assert [x["id"] for x in D.recommended_order(rows)] == ["e2", "e1", "g1"]
+
+
+def test_import_plan_keeps_newer_api_synced_rows_when_file_is_older():
+    now = datetime(2026, 12, 3, tzinfo=timezone.utc)
+    older_file = {"generated": "2026-11-28", "listings": [EXT_ROW]}
+    stored = [
+        {"ext_id": "propertyscout:111", "status": "active", "source_seen_at": "2026-11-28"},
+        {"ext_id": "renthub:999", "status": "active", "source_seen_at": "2026-12-03"},
+        {"ext_id": "propertyscout:old", "status": "active", "source_seen_at": "2026-11-26"},
+    ]
+    plan = D.plan_external_import(older_file, stored, now)
+    assert "renthub:999" not in plan["close"]
+    assert "propertyscout:old" in plan["close"]
+
+
+def test_price_sort_uses_headline_price_for_single_rooms():
+    rows = [
+        {"id": "s65", "kind": "room", "single_room": True, "price_total": 6500, "price_per_person": 3250},
+        {"id": "m37", "kind": "mate_wanted", "single_room": False, "price_total": 7500, "price_per_person": 3750},
+        {"id": "e75", "kind": "room", "external": True, "single_room": False, "price_total": 7500, "price_per_person": 3750},
+        {"id": "s31", "kind": "room", "single_room": True, "price_total": 3100, "price_per_person": 1550},
+    ]
+    assert [x["id"] for x in D.sort_listings(rows, "price")] == ["s31", "m37", "s65", "e75"]
+
+
+def test_build_listing_search_q_expands_transit_amenities_zones_and_synonyms():
+    assert D.build_listing_search_q("  ") is None
+    mrt_q = D.build_listing_search_q("MRT")
+    assert {"amenities": {"$in": ["near_mrt"]}} in mrt_q["$or"]
+    pet_q = D.build_listing_search_q("เลี้ยงสัตว์")
+    assert {"amenities": {"$in": ["pet_friendly"]}} in pet_q["$or"]
+    zone_q = D.build_listing_search_q("ลาดพร้าว")
+    assert {"zone": {"$in": ["ladprao"]}} in zone_q["$or"]
+    fem_q = D.build_listing_search_q("หอพักหญิง")
+    assert any(c.get("title", {}).get("$regex") == "หญิง|สตรี" for c in fem_q["$or"])

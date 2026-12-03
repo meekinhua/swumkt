@@ -636,6 +636,13 @@ export const buildingArt = (b) => {
    credit links back to its page. A dead link falls back to our illustration, never a hole. */
 // { url, credit, source_url } or null: the card-weight photo (the server picks one under ~700 KB)
 export const buildingThumb = (b) => (b?.thumb?.url ? b.thumb : null);
+const LISTING_PORTALS = new Set(['Renthub', 'Hongpak', 'ThaiApartment', 'PropertyScout']);
+// True when a building's card/summary comes strictly from external room portals with 0 user reviews or chat archive.
+export const isListingOnlyBuilding = (b) => Boolean(
+  b && !b.overall && !(b.review_count > 0) && !(b.chat?.count > 0)
+  && b.web_review_sources?.length > 0
+  && b.web_review_sources.every((s) => LISTING_PORTALS.has(s)),
+);
 
 // Remote <img> with the fallback built in. onFail tells the parent to hide the credit.
 export const RemoteImg = ({ src, fallback, className, alt = '', eager = false, onFail }) => {
@@ -800,11 +807,16 @@ export const SplitLine = ({ x, className = '', budgetMax }) => {
   );
 };
 
-// Headline price pill on a card cover: "7,500 ฿/คน/ด." or "6,500 ฿/ด. อยู่คนเดียว".
+// Two-line price pill on card covers: full room price AND split price side-by-side so nothing is ambiguous.
 const PricePill = ({ pv, prefix = '' }) => (
   <span className={`dm-price-pill ${pv.unit.includes('/คน') ? 'is-per' : 'is-whole'}`}>
-    {prefix && <small className="dm-price-pre">{prefix}</small>}<b>{typeof pv.head === 'number' ? baht(pv.head) : pv.head}</b>{pv.unit}
-    {pv.tag && <small className="dm-price-tag">{pv.tag}</small>}
+    <span className="dm-price-main">
+      {prefix && <small className="dm-price-pre">{prefix}</small>}
+      {pv.headLabel && <small className="dm-price-pre">{pv.headLabel}</small>}
+      <b>{typeof pv.head === 'number' ? baht(pv.head) : pv.head}</b>{pv.unit}
+      {pv.tag && <small className="dm-price-tag">{pv.tag}</small>}
+    </span>
+    {pv.splitLabel && <span className="dm-price-sub">{pv.splitLabel}</span>}
   </span>
 );
 
@@ -901,28 +913,33 @@ export const GroupCard = ({ g, list = false, i, eager = false, className = '', b
   const totals = g.rows.map((r) => Number(r.price_total) || 0).filter(Boolean);
   const lo = totals.length ? Math.min(...totals) : 0;
   const hi = totals.length ? Math.max(...totals) : 0;
-  // Per person leads when any room here is normally shared (the cheapest share, "เริ่ม 3,250 ฿/คน/ด."), with the
-  // whole-room range as the second line; a building of rooms for one leads with the range "อยู่คนเดียว".
-  const shared = g.rows.filter((r) => !wholeFirst(r)).map((r) => priceView(r)).filter(Boolean).sort((a, c) => a.head - c.head);
-  const singles = g.rows.filter((r) => wholeFirst(r)).map((r) => ({ r, pv: priceView(r, budgetMax) })).filter((c) => c.pv?.sub)
-    .sort((a, c) => a.pv.sub.per - c.pv.sub.per);
+  // Whole-room range always leads; cheapest realistic split (if any room splits) sits on line 2 of pill & SplitLine.
+  const splits = g.rows.map((r) => ({ r, pv: priceView(r, budgetMax), sp: splitOf(r) }))
+    .filter((c) => c.sp && c.sp.n > 1 && c.pv)
+    .sort((a, c) => a.sp.per - c.sp.per);
   const people = g.rows.reduce((n, r) => n + (Number(r.interest_people) || 0), 0);
   const peeks = g.rows.reduce((n, r) => n + (Number(r.peek_count) || 0), 0);
   const avs = g.rows.flatMap((r) => r.interest_avatars || []).slice(0, 3).map(avOf);
   const name = g.name || b?.name || 'ตึกนี้';
   const range = lo === hi ? baht(lo) : `${baht(lo)}–${baht(hi)}`;
-  const pill = shared.length ? { head: shared[0].head, unit: '฿/คน/ด.', tag: '' } : { head: range, unit: '฿/ด.', tag: 'อยู่คนเดียว' };
-  const cheapSingle = singles[0];
-  const second = shared.length ? `ทั้งห้อง ${range} ฿/ด.`
-    : cheapSingle ? `${cheapSingle.pv.match ? 'ตรงงบเมื่อหาร' : 'หรือหาร'} ${splitOf(cheapSingle.r).n} เริ่มคนละ ${baht(cheapSingle.pv.sub.per)}` : '';
-  const secondMatch = !shared.length && !!cheapSingle?.pv.match;
+  const cheapSplit = splits[0];
+  const pill = {
+    head: range,
+    headLabel: 'ทั้งห้อง',
+    unit: '฿/ด.',
+    splitLabel: cheapSplit ? `หาร ${cheapSplit.sp.n} · เริ่มคนละ ${baht(cheapSplit.sp.per)} ฿` : 'อยู่คนเดียว',
+  };
+  const second = cheapSplit
+    ? `${cheapSplit.pv.match ? 'ตรงงบเมื่อหาร' : 'หารได้'} ${cheapSplit.sp.n} เริ่มคนละ ${baht(cheapSplit.sp.per)}`
+    : 'อยู่คนเดียว';
+  const secondMatch = !!cheapSplit?.pv.match;
   const where = zoneShort(labelOf(meta?.zones, g.rows[0].zone));
   const cls = `dm-card dm-groupcard ${list ? 'is-list' : ''} ${people > 0 ? 'has-wait' : ''} ${i != null ? 'dm-rise' : ''} ${className}`;
   return (
     <article className={cls} style={i != null ? { '--i': i } : undefined}>
       <Link to={`/dorm/buildings/${g.slug}?tab=rooms`} state={{ from: `${location.pathname}${location.search}` }} className="dm-card-link"
             data-testid="dorm-group-card"
-            aria-label={[name, `${g.rows.length} แบบห้อง`, shared.length ? `เริ่มคนละ ${baht(pill.head)} บาทต่อเดือน` : `${range} บาทต่อเดือน อยู่คนเดียว`, second, where,
+            aria-label={[name, `${g.rows.length} แบบห้อง`, `ทั้งห้อง ${range} บาทต่อเดือน`, pill.splitLabel, where,
               `ข้อมูลจาก ${g.source}`, people && `${people} คนสนใจห้องในตึกนี้`].filter(Boolean).join(', ')}>
         <div className="dm-card-media">
           <Cover x={g.rows[0]} eager={eager} building={b} />
@@ -931,7 +948,7 @@ export const GroupCard = ({ g, list = false, i, eager = false, className = '', b
             {people > 0 && <span className="dm-pill wait"><HandHeart size={12} aria-hidden="true" />รอหาร {people} คน</span>}
             {peeks > 0 && <span className="dm-pill peek" title="สนใจนิดๆ (กดหัวใจเล็งไว้ โดยไม่ต้องล็อกอิน)"><Eye size={12} aria-hidden="true" />เล็งอยู่ {peeks}</span>}
           </div>
-          <PricePill pv={pill} prefix={shared.length ? 'เริ่ม' : ''} />
+          <PricePill pv={pill} />
         </div>
         <div className="dm-card-body">
           <h3 className="dm-card-title">{name}</h3>
@@ -964,8 +981,7 @@ export const ListingOrGroup = ({ e, ...rest }) => (e.group ? <GroupCard g={e.gro
 
 // Building card for the home rail and the buildings grid. tall: 3:2 thumb (2-column grid on phones).
 // The thumb is the project photo when a light one exists (tiny quiet credit), else the illustration.
-// priceFrom: { n, per } from lowestPrice(): "เริ่ม x ฿/คน", or "ทั้งห้อง ~x ฿" when no room there is shared. sub: one quiet line (type, zone). children: extra rows.
-// The OpenChat archive adds "เคยมี n ประกาศ" and its per-person prices (see ppShape: median from 5 ads, range from 2).
+// priceFrom: { total, minPer, minN } from lowestPrice(): shows both whole-room start AND split start (or solo).
 export const BuildingCard = ({ b, priceFrom, sub, tall = false, i, className = '', testid = 'dorm-building-card', children }) => {
   const th = buildingThumb(b);
   const [bad, setBad] = useState(false);
@@ -984,7 +1000,8 @@ export const BuildingCard = ({ b, priceFrom, sub, tall = false, i, className = '
         <span className="dm-bc-row">
           {b.minutes_to_swu ? <Minutes minutes={b.minutes_to_swu} mode={b.travel_mode} filled /> : null}
           {b.overall ? <Stars value={b.overall} count={b.review_count} />
-            : (b.pros?.length || b.cons?.length) ? <span className="dm-bc-none">สรุปรีวิว {(b.pros?.length || 0) + (b.cons?.length || 0)} จุด</span> : null}
+            : isListingOnlyBuilding(b) ? <span className="dm-bc-none">ข้อมูลจากประกาศ</span>
+              : (b.pros?.length || b.cons?.length) ? <span className="dm-bc-none">สรุปรีวิว {(b.pros?.length || 0) + (b.cons?.length || 0)} จุด</span> : null}
         </span>
         {chat.count > 0 && (
           <span className="dm-bc-chat" title="นับจากประกาศเก่าในกลุ่ม OpenChat ไม่ใช่ห้องว่างตอนนี้">
@@ -996,8 +1013,14 @@ export const BuildingCard = ({ b, priceFrom, sub, tall = false, i, className = '
         {(b.active_listings > 0 || priceFrom) && (
           <span className="dm-bc-foot">
             {b.active_listings > 0 ? <span className="dm-avail">มี {b.active_listings} ห้อง</span> : <span />}
-            {priceFrom ? (priceFrom.per ? <span className="dm-bc-price">เริ่ม {baht(priceFrom.n)} <small>฿/คน</small></span>
-              : <span className="dm-bc-price"><small>ทั้งห้อง</small> ~{baht(priceFrom.n)} <small>฿</small></span>) : null}
+            {priceFrom ? (
+              <span className="dm-bc-price">
+                <span><small>ทั้งห้องเริ่ม</small> {baht(priceFrom.total)} <small>฿</small></span>
+                <small className="dm-bc-split">
+                  {priceFrom.minPer ? `หาร ${priceFrom.minN} · เริ่ม ${baht(priceFrom.minPer)} ฿/คน` : 'อยู่คนเดียว'}
+                </small>
+              </span>
+            ) : null}
           </span>
         )}
       </span>
@@ -1005,15 +1028,21 @@ export const BuildingCard = ({ b, priceFrom, sub, tall = false, i, className = '
   );
 };
 export const ListingRow = ListingCard;
-// Lowest price among listings, per person when any of them is shared: { n, per } or null.
+// Lowest whole-room price and lowest sensible split among listings: { total, minPer, minN } or null.
 export const lowestPrice = (listings) => {
-  let best = null;
+  let total = null;
+  let minPer = null;
+  let minN = 1;
   (listings || []).forEach((x) => {
-    const p = priceOf(x);
-    if (!p) return;
-    if (!best || (p.per && !best.per) || (p.per === best.per && p.n < best.n)) best = { n: p.n, per: p.per };
+    const sp = splitOf(x);
+    if (!sp) return;
+    if (total === null || sp.total < total) total = sp.total;
+    if (sp.n > 1 && (minPer === null || sp.per < minPer)) {
+      minPer = sp.per;
+      minN = sp.n;
+    }
   });
-  return best;
+  return total === null ? null : { total, minPer, minN };
 };
 
 /* ---------------------------------------------------------------- carousels (embla) */

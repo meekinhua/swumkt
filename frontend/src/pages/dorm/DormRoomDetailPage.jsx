@@ -3,19 +3,19 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import {
   ArrowLeft, Bath, BedDouble, Building, CalendarDays, Check, ChevronRight, Clock, CookingPot, Dumbbell, Eye, Footprints, Globe, History, Hourglass, Link2, MapPin, PawPrint, Power, Share2,
-  ShieldCheck, Sofa, TramFront, TriangleAlert, UserRound, Wallet, WashingMachine, Waves, Zap,
+  ShieldCheck, Sofa, TramFront, TriangleAlert, UserRound, Users, Wallet, WashingMachine, Waves, Zap,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import DormLayout, {
   ContactButton, Cover, DemoPill, Empty, Gallery, InterestChip, KindBadge, ListingCard, Minutes, NativeMark, Note, ProjectGallery, Rail, RemoteImg, ReportButton,
-  SaveButton, Skeleton, SplitLine, Stars, Verified, buildingArt, buildingThumb, genderShort, priceOf, useShell, zoneShort,
+  SaveButton, Skeleton, SplitLine, Stars, Verified, buildingArt, buildingThumb, genderShort, isListingOnlyBuilding, priceOf, useShell, zoneShort,
 } from './DormLayout';
 import {
   InterestButton, InterestedPeople, OwnerInterestLink, SourceBox, SplitCalc, useInterest,
 } from './DormInterest';
 import { MapCard } from './DormBuildingPage';
 import {
-  API, agoTh, authHeaders, baht, daysLeft, errMsg, invalidateBuildings, labelOf, lineShareUrl, perPersonOf, priceView, roomsHref, shareTextFor, splitDemo, thDate, useBuildings, useDormMeta, zoneMinutes,
+  API, agoTh, authHeaders, baht, daysLeft, errMsg, invalidateBuildings, labelOf, lineShareUrl, perPersonOf, priceView, roomsHref, shareTextFor, splitDemo, thDate, useBuildings, useDormMeta, wholeFirst, zoneMinutes,
 } from './dormApi';
 import { campusOf, canonicalUrl, roomJsonLd } from './dormSeo';
 
@@ -94,7 +94,7 @@ export default function DormRoomDetailPage() {
   useEffect(() => {
     if (!zone) return undefined;
     const ctl = new AbortController();
-    axios.get(`${API}/listings`, { params: { zone, limit: 500 }, signal: ctl.signal })
+    axios.get(`${API}/listings`, { params: { zone, limit: 600 }, signal: ctl.signal })
       .then((r) => setNear(r.data.items.filter((x) => x.id !== id)
         .map((x) => ({ x, gap: Math.abs((perPersonOf(x) || 0) - myPer) })).sort((a, c) => a.gap - c.gap || (a.x.id < c.x.id ? -1 : 1))
         .slice(0, 11).map((e) => e.x)))
@@ -293,12 +293,25 @@ export default function DormRoomDetailPage() {
             <h1 className="dm-dtitle">{title}</h1>
             {(pv || per || minutes) && (
               <div className="dm-dprice">
-                {pv ? <span className="dm-dprice-n"><b>{baht(pv.head)}</b><span>{pv.unitLong}{pv.tag ? ` ${pv.tag}` : ''}</span></span>
-                  : per ? <span className="dm-dprice-n"><b>{baht(per)}</b><span>{unit}</span></span> : null}
+                {pv ? (
+                  <div className="dm-dprice-group">
+                    <span className="dm-dprice-n">
+                      {pv.headLabel && <span className="dm-dprice-k">{pv.headLabel}</span>}
+                      <b>{baht(pv.head)}</b>
+                      <span>{pv.unitLong}</span>
+                    </span>
+                    {pv.splitLabel && (
+                      <span className={`dm-dprice-split ${pv.match ? 'is-match' : ''}`} data-testid={wholeFirst(x) ? 'dorm-single-split' : undefined}>
+                        <Users size={15} aria-hidden="true" />
+                        {pv.splitLabel}
+                      </span>
+                    )}
+                  </div>
+                ) : per ? <span className="dm-dprice-n"><b>{baht(per)}</b><span>{unit}</span></span> : null}
                 {minutes}
               </div>
             )}
-            <SplitLine x={x} className="lg" />
+            {!pv && <SplitLine x={x} className="lg" />}
             <NativeMark x={x} />
             {x.interest_people > 0 ? (
               <button type="button" className="dm-ichip-jump dm-dhead-ichip" onClick={() => document.getElementById('dm-ip-h')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
@@ -414,10 +427,11 @@ export default function DormRoomDetailPage() {
                 <span className="dm-bbox-row">
                   {b.minutes_to_swu ? <Minutes minutes={b.minutes_to_swu} mode={b.travel_mode} filled /> : null}
                   {b.overall ? <Stars value={b.overall} count={b.review_count} />
-                    : (b.pros?.length || b.cons?.length) ? <span className="dm-small dm-muted">สรุปรีวิว {(b.pros?.length || 0) + (b.cons?.length || 0)} ประเด็น</span> : null}
+                    : isListingOnlyBuilding(b) ? <span className="dm-small dm-muted">ข้อมูลจากประกาศ</span>
+                      : (b.pros?.length || b.cons?.length) ? <span className="dm-small dm-muted">สรุปรีวิว {(b.pros?.length || 0) + (b.cons?.length || 0)} ประเด็น</span> : null}
                 </span>
-                {b.cons?.length > 0 && <span className="dm-warnline">รุ่นพี่เตือนไว้: {b.cons.join(', ')}</span>}
-                <span className="dm-bbox-go">{b.review_count || b.web_review_summary || b.pros?.length ? 'อ่านรีวิวตึกนี้' : 'ดูข้อมูลตึกนี้'}<ChevronRight size={16} aria-hidden="true" /></span>
+                {!isListingOnlyBuilding(b) && b.cons?.length > 0 && <span className="dm-warnline">รุ่นพี่เตือนไว้: {b.cons.join(', ')}</span>}
+                <span className="dm-bbox-go">{!isListingOnlyBuilding(b) && (b.review_count || b.web_review_summary || b.pros?.length) ? 'อ่านรีวิวตึกนี้' : 'ดูข้อมูลตึกนี้'}<ChevronRight size={16} aria-hidden="true" /></span>
               </span>
             </Link>
           )}

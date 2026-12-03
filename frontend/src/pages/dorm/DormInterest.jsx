@@ -448,13 +448,24 @@ export const InterestedPeople = ({ x, version, onStart, onSummary }) => {
   );
 };
 
-// Split calculator: rent per person for 1 to n people, and the move-in cost per person when the terms are known.
-const MAX_BY_BEDROOMS = { 0: 2, 1: 3, 2: 4, 3: 4 };
+// Split calculator: rent per person for realistic headcount by room size & bedrooms.
+export const maxShareOf = (x) => {
+  const size = typeof x?.size_sqm === 'number' ? x.size_sqm : Number(x?.size_sqm) || 0;
+  if (size > 0 && size < 20) return 1;
+  const sp = splitOf(x);
+  if (!x?.external) return x?.single_room ? 2 : Math.min(6, Math.max(1, sp?.n || 1));
+  const b = x?.bedrooms;
+  if (b === 0) return 2;
+  if (b === 1) return size >= 55 ? 3 : 2;
+  if (b === 2) return size > 0 && size < 55 ? 2 : 3;
+  if (typeof b === 'number' && b >= 3) return Math.min(4, b + 1);
+  return 2;
+};
+
 export const SplitCalc = ({ x }) => {
   const sp = splitOf(x);
-  // a studio for one starts at 1 person, sharing with one more as the option
-  const max = x.single_room ? 2 : x.external ? (MAX_BY_BEDROOMS[x.bedrooms] || 4) : Math.min(8, Math.max(4, sp?.n || 1));
-  const [n, setN] = useState(x.single_room ? 1 : Math.min(max, sp?.n || 2));
+  const max = maxShareOf(x);
+  const [n, setN] = useState((x.single_room || max <= 1) ? 1 : Math.min(max, sp?.n || 2));
   if (!sp) return null;
   const per = Math.round(sp.total / n);
   const months = (x.deposit_months || 0) + (x.advance_months || 0);
@@ -462,7 +473,7 @@ export const SplitCalc = ({ x }) => {
   const depositEach = !x.external && x.deposit ? Math.round(x.deposit / n) : null;
   return (
     <section className="dm-dsec dm-calc" aria-labelledby="dm-calc-h">
-      <h2 id="dm-calc-h">{x.single_room || x.whole_first ? 'อยู่กี่คน' : 'หารกันกี่คน'}</h2>
+      <h2 id="dm-calc-h">{max <= 1 ? 'คำนวณค่าเช่าต่อเดือน' : (x.single_room || x.whole_first ? 'อยู่กี่คน' : 'หารกันกี่คน')}</h2>
       <div className="dm-calc-box">
         <div className="dm-calc-row">
           <div className="dm-stepper" role="group" aria-label="จำนวนคนที่หาร">
@@ -477,6 +488,7 @@ export const SplitCalc = ({ x }) => {
         </div>
         <div className="dm-calc-lines">
           <span>ทั้งห้อง {baht(sp.total)} ฿/เดือน</span>
+          {max <= 1 && <span className="dm-muted">ห้องขนาดกะทัดรัด{x.size_sqm ? ` (${x.size_sqm} ตร.ม.)` : ''} เหมาะสำหรับอยู่คนเดียว</span>}
           {moveIn ? <span>ค่าแรกเข้า (มัดจำ {x.deposit_months || 0} ล่วงหน้า {x.advance_months || 0} เดือน) คนละ ~{baht(moveIn)} ฿</span>
             : depositEach ? <span>มัดจำ {baht(x.deposit)} ฿ คนละ ~{baht(depositEach)} ฿</span>
               : x.external && <span>ประกาศไม่ได้บอกเงินมัดจำ ถามที่เว็บต้นทางก่อนโอน</span>}

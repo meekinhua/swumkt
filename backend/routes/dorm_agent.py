@@ -303,7 +303,7 @@ def register_dorm_agent_routes(dorm_router: APIRouter, db, get_current_user, dep
     # ------------------------------------------------------------------ Lane A: Auto-Execute + Undo
     async def _run_batch_refresh(raw_listings: List[dict], close_missing: bool, dry_run: bool, reason: str, actor: str) -> dict:
         existing = await db.dorm_listings.find(
-            {"external": True}, {"_id": 0, "ext_id": 1, "id": 1, "status": 1, "closed_reason": 1}
+            {"external": True}, {"_id": 0, "ext_id": 1, "id": 1, "status": 1, "closed_reason": 1, "source_seen_at": 1}
         ).to_list(10000)
         plan = plan_external_import({"listings": raw_listings}, existing, _now())
         to_close = plan["close"] if close_missing else []

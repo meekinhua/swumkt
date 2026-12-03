@@ -519,7 +519,7 @@ def building_thumb(photos: List[dict]) -> Optional[dict]:
 # `external: true` (kind "room", no owner) so every list / detail / saved / share path just works.
 EXT_FILE = "dorm_external_listings.json"
 EXT_TTL_DAYS = 21                 # a row not seen again for 3 weeks disappears by itself
-SHARE_BY_BEDROOMS = {0: 2, 1: 2, 2: 3, 3: 4}
+SHARE_BY_BEDROOMS = {0: 2, 1: 2, 2: 2, 3: 3}
 MAX_ACTIVE_INTERESTS = 10
 EXT_GONE_REASON = "ห้องนี้ไม่ว่างแล้ว"
 NATIVE_GONE_REASON = "ห้องเต็มแล้วแต่ไม่ปิดประกาศ"
@@ -576,30 +576,40 @@ EXT_ROW_KEYS = ("ext_id", "source", "source_url", "seen_at", "building_slug", "b
                 "deposit_months", "advance_months", "available_from", "photos")
 
 
-def default_share(bedrooms) -> int:
-    """How many people usually split a unit of this size (studio 2, 1BR 2, 2BR 3, 3BR+ 4)."""
+def default_share(bedrooms, size_sqm=None) -> int:
+    """Sensible default roommate count for this unit: rooms under 20 sqm are strictly solo (1), studio/1BR/2BR
+    default to 2, and 3BR+ defaults to 3."""
+    try:
+        if size_sqm is not None and 0 < float(size_sqm) < 20:
+            return 1
+    except (TypeError, ValueError):
+        pass
     try:
         b = int(bedrooms)
     except (TypeError, ValueError):
         return 2
-    return SHARE_BY_BEDROOMS.get(b, 4 if b > 3 else 2)
+    return SHARE_BY_BEDROOMS.get(b, 3 if b > 3 else 2)
 
 
-# A studio under this size (or any studio in an apartment / dorm building) is a room for one: it is shown as
-# "อยู่คนเดียว หรือหาร 2" first, never as a shared room. people_total and price_per_person keep the 2-way split,
-# so budget filters still find it for students who would share (the card says the split is what matches).
+# A compact unit under 20 sqm (any room type) or a studio under 28 sqm (or any studio in an apartment / dorm
+# building) is a room meant for one person first. Rooms >= 20 sqm keep their 2-way split for budget filtering.
 SINGLE_ROOM_MAX_SQM = 28
+COMPACT_SOLO_MAX_SQM = 20
 SINGLE_ROOM_BUILDING_TYPES = ("apartment", "dorm")
 
 
 def is_single_room(x: dict, building_type: Optional[str] = None) -> bool:
-    """True for a studio meant for one person: bedrooms == 0 and (size known and < 28 sqm, or the building is an
-    apartment / dorm). A "has a room, looking for a mate" ad, or a post that says more than 2 share, never is."""
-    if x.get("bedrooms") != 0 or x.get("kind") == "mate_wanted":
+    """True for a room meant for one person: any compact unit strictly under 20 sqm, or a studio (bedrooms == 0)
+    with size < 28 sqm or in an apartment / dorm. Never True for 'mate_wanted' ads or native >2-person splits."""
+    if x.get("kind") == "mate_wanted":
         return False
     if not x.get("external") and int(x.get("people_total") or 1) > 2:
         return False
     size = x.get("size_sqm")
+    if isinstance(size, (int, float)) and 0 < size < COMPACT_SOLO_MAX_SQM:
+        return True
+    if x.get("bedrooms") != 0:
+        return False
     small = isinstance(size, (int, float)) and 0 < size < SINGLE_ROOM_MAX_SQM
     return small or building_type in SINGLE_ROOM_BUILDING_TYPES
 
@@ -684,7 +694,7 @@ def clean_external_row(row: dict) -> Optional[dict]:
 
 def external_doc(r: dict) -> dict:
     """The listing fields an external row maps to (facts only; status and counters are set by the import)."""
-    share = default_share(r["bedrooms"])
+    share = default_share(r["bedrooms"], r.get("size_sqm"))
     try:
         seen = datetime.fromisoformat(r["seen_at"]).replace(tzinfo=timezone.utc)
     except ValueError:
@@ -733,14 +743,20 @@ def plan_external_import(raw: dict, existing: List[dict], now: datetime) -> dict
             doc["closed_reason"] = None
         upsert.append(doc)
     mark_shared_photos(upsert)
-    close = [k for k, e in have.items() if k not in seen and e.get("status") != "closed"]
+    file_gen = str((raw or {}).get("generated") or "")
+    file_gen = file_gen if _DATE.match(file_gen) else ""
+    close = [
+        k for k, e in have.items()
+        if k not in seen and e.get("status") != "closed"
+        and not (file_gen and _DATE.match(str(e.get("source_seen_at") or "")) and str(e.get("source_seen_at")) > file_gen)
+    ]
     return {"upsert": upsert, "close": close, "skipped": skipped}
 
 
 def spots_of(x: dict, interest_people: int) -> dict:
     """Seats in a room: the share count, how many are taken (the poster of a "has a room, looking for mates"
     ad lives there already, plus everyone who pressed interest with their party size) and how many are left."""
-    total = max(1, int(x.get("people_total") or default_share(x.get("bedrooms"))))
+    total = max(1, int(x.get("people_total") or default_share(x.get("bedrooms"), x.get("size_sqm"))))
     taken = (1 if x.get("kind") == "mate_wanted" else 0) + interest_people
     return {"spots_total": total, "spots_taken": taken, "spots_left": max(0, total - taken)}
 
@@ -820,26 +836,22 @@ def interest_fields(x: dict, people: List[dict], viewer_id: Optional[str], viewe
 
 
 def whole_first(x: dict, single: Optional[bool] = None) -> bool:
-    """True when the whole-room rent is the headline price: a room for one (single_room), and every listing
-    posted on the site except "มีห้องแล้ว หาเมท" (a landlord's room, a transfer or a short stay is rented as a
-    whole; a split is only an option). Otherwise (shared rooms) the per-person price leads."""
-    if x.get("external"):
-        return bool(x.get("single_room") if single is None else single)
+    """True when the whole-room rent is the headline price: every room rented as a whole unit (all external
+    listings, native rooms, contract transfers and short stays). Only "มีห้องแล้ว หาเมท" leads per-person."""
     return x.get("kind") != "mate_wanted"
 
 
 def price_text(x: dict, single: Optional[bool] = None) -> str:
-    """One-line price for the digest and the share card, following whole_first:
-    '7,000 บาท/เดือน', '14,000 บาท/เดือน หารได้ 2 คนละ 7,000', '7,500 บาท/คน/เดือน (ทั้งห้อง 15,000 หาร 2)'."""
+    """One-line price for digests, OG previews and share cards, showing both whole rent and split when shareable."""
     total = int(x.get("price_total") or 0)
     n = max(1, int(x.get("people_total") or 1))
     per = int(x.get("price_per_person") or round(total / n))
     if whole_first(x, single):
         if n < 2:
-            return f"{total:,} บาท/เดือน"
-        lead = "อยู่คนเดียว หรือหาร" if (single if single is not None else x.get("single_room")) else "หารได้"
-        return f"{total:,} บาท/เดือน {lead} {n} คนละ {per:,}"
-    return f"{per:,} บาท/คน/เดือน (ทั้งห้อง {total:,} หาร {n})" if n > 1 else f"{total:,} บาท/เดือน"
+            return f"ทั้งห้อง {total:,} บาท/เดือน (อยู่คนเดียว)"
+        lead = "หรือหาร" if (single if single is not None else x.get("single_room")) else "หาร"
+        return f"ทั้งห้อง {total:,} บาท/เดือน ({lead} {n} คนละ {per:,})"
+    return f"คนละ {per:,} บาท/คน/เดือน (ทั้งห้อง {total:,} หาร {n})" if n > 1 else f"ทั้งห้อง {total:,} บาท/เดือน"
 
 
 def _closed_sort_key(x: dict) -> tuple:
@@ -929,6 +941,14 @@ def recommended_order(items: List[dict]) -> List[dict]:
     return newest(feat) + newest(native) + _interleave_external_tiers(ext_clean) + ext_maybe + gone_rows
 
 
+def _card_price(x: dict) -> Optional[int]:
+    """Headline price displayed bold on cards: whole-room total when whole_first, otherwise per-person price."""
+    if whole_first(x) and x.get("price_total") is not None:
+        return x.get("price_total")
+    p = x.get("price_per_person")
+    return p if p is not None else x.get("price_total")
+
+
 def sort_listings(items: List[dict], sort: str) -> List[dict]:
     """Every list order, each ending on the unique id so paging (limit/skip) never repeats or skips a row.
     Gone archive rows (when include_closed=1) are always placed after open listings, newest closed first."""
@@ -940,8 +960,8 @@ def sort_listings(items: List[dict], sort: str) -> List[dict]:
     if sort == "recommended":
         return recommended_order(open_rows) + gone_rows
     if sort == "price":
-        open_rows = sorted(open_rows, key=lambda x: (not x.get("featured"), x.get("price_per_person") is None,
-                                                     x.get("price_per_person") or 0, x.get("id") or ""))
+        open_rows = sorted(open_rows, key=lambda x: (not x.get("featured"), _card_price(x) is None,
+                                                     _card_price(x) or 0, x.get("id") or ""))
         return open_rows + gone_rows
     if sort == "interest":
         open_rows = sorted(open_rows, key=lambda x: (-int(x.get("interest_people") or 0), -int(x.get("interest_count") or 0),
@@ -952,6 +972,46 @@ def sort_listings(items: List[dict], sort: str) -> List[dict]:
         return open_rows + gone_rows
     rows = newest(open_rows)
     return [x for x in rows if x.get("featured")] + [x for x in rows if not x.get("featured")] + gone_rows
+
+
+_SEARCH_ZONES = (
+    (("อโศก", "เพชรบุรี", "ประสานมิตร", "asok", "asoke", "phetchaburi"), "asoke"),
+    (("พระราม 9", "พระราม9", "พระรามเก้า", "rama 9", "rama9"), "rama9"),
+    (("ห้วยขวาง", "สุทธิสาร", "sutthisan", "huaikhwang", "huai khwang"), "huaikwang"),
+    (("รัชดา", "ศูนย์วัฒนธรรม", "ratchada"), "ratchada"),
+    (("ดินแดง", "ประชาสงเคราะห์", "dindaeng", "din daeng"), "dindaeng"),
+    (("รามคำแหง", "หัวหมาก", "ramkhamhaeng", "แอร์พอร์ตลิงก์", "แอร์พอร์ตลิ้ง"), "ramkhamhaeng"),
+    (("ลาดพร้าว", "พหลโยธิน", "ห้าแยก", "รัชโยธิน", "ladprao", "lat phrao"), "ladprao"),
+)
+_SEARCH_AMENITIES = (
+    (("mrt", "bts", "arl", "รถไฟฟ้า", "แอร์พอร์ตลิงก์", "แอร์พอร์ตลิ้ง"), "near_mrt"),
+    (("เลี้ยงสัตว์", "สัตว์เลี้ยง", "หมา", "แมว", "pet"), "pet_friendly"),
+    (("ซักผ้า", "เครื่องซักผ้า", "washer"), "washer"),
+    (("สระว่ายน้ำ", "สระว่าย", "pool"), "pool"),
+    (("ฟิตเนส", "fitness", "gym"), "gym"),
+    (("เดินไปมอ", "เดินไปมศว", "เดินถึง", "walk"), "walk_swu"),
+    (("เฟอร์ครบ", "เฟอร์นิเจอร์", "furnished"), "furnished"),
+)
+
+
+def build_listing_search_q(raw_q: str) -> Optional[dict]:
+    """Expand free-text search across title/building/description plus zone, amenity, and Thai synonyms."""
+    term = (raw_q or "").strip()[:60]
+    if not term:
+        return None
+    low = term.lower()
+    rx = {"$regex": re.escape(term), "$options": "i"}
+    clauses: List[dict] = [{"title": rx}, {"building_name": rx}, {"description": rx}]
+    if "หญิง" in term or "สตรี" in term:
+        syn_rx = {"$regex": "หญิง|สตรี", "$options": "i"}
+        clauses += [{"title": syn_rx}, {"building_name": syn_rx}, {"description": syn_rx}]
+    z_hits = list(dict.fromkeys(zid for keys, zid in _SEARCH_ZONES if any(k in low for k in keys)))
+    if z_hits:
+        clauses.append({"zone": {"$in": z_hits}})
+    a_hits = list(dict.fromkeys(aid for keys, aid in _SEARCH_AMENITIES if any(k in low for k in keys)))
+    if a_hits:
+        clauses.append({"amenities": {"$in": a_hits}})
+    return {"$or": clauses}
 
 
 SORTS = ("new", "recommended", "price", "interest", "move_in")
@@ -1710,7 +1770,10 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
         return res
 
     async def import_external(raw: dict) -> dict:
-        existing = await db.dorm_listings.find({"external": True}, {"_id": 0, "ext_id": 1, "status": 1, "closed_reason": 1}).to_list(10000)
+        existing = await db.dorm_listings.find(
+            {"external": True},
+            {"_id": 0, "ext_id": 1, "status": 1, "closed_reason": 1, "source_seen_at": 1},
+        ).to_list(10000)
         plan = plan_external_import(raw, existing, _now())
         now = _iso(_now())
         for doc in plan["upsert"]:
@@ -2010,8 +2073,9 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
             if gender in ("female", "male"):
                 base_f["gender_pref"] = {"$in": [gender, "any"]}
             if q:
-                rx = {"$regex": re.escape(q.strip()[:60]), "$options": "i"}
-                base_f["$or"] = [{"title": rx}, {"building_name": rx}, {"description": rx}]
+                sq = build_listing_search_q(q)
+                if sq:
+                    base_f["$or"] = sq["$or"]
             if engaged:
                 w_l, p_l = await asyncio.gather(_waiting_ids(), db.dorm_peeks.distinct("listing_id"))
                 base_f["id"] = {"$in": list(set(w_l) | set(p_l))}
