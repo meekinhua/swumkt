@@ -1,11 +1,29 @@
 {
  "source": "LINE OpenChat export, anonymised",
- "generated": "2026-11-26",
+ "generated": "2026-12-03",
  "period": {
   "from": "2026-05-29",
-  "to": "2026-11-25"
+  "to": "2026-11-29"
  },
  "posts": [
+  {
+   "id": "cp_bfa70730fb",
+   "date": "2026-11-29",
+   "reposts": 1,
+   "kind": "mate_wanted",
+   "building_slug": null,
+   "building_name": null,
+   "zone": "other",
+   "price_total": null,
+   "price_per_person": null,
+   "people_total": null,
+   "room_type": null,
+   "gender_pref": null,
+   "move_in": "2026-12",
+   "budget_min": null,
+   "budget_max": null,
+   "amenities": []
+  },
   {
    "id": "cp_e1f4486fd8",
    "date": "2026-11-25",
@@ -90,7 +108,7 @@
   {
    "id": "cp_f33f8aebb0",
    "date": "2026-11-17",
-   "reposts": 4,
+   "reposts": 5,
    "kind": "transfer",
    "building_slug": "sukhumvit-living-town",
    "building_name": "Sukhumvit Living Town",
@@ -2426,8 +2444,8 @@
    "date": "2026-07-12",
    "reposts": 2,
    "kind": "transfer",
-   "building_slug": "aspire-asoke-ratchada",
-   "building_name": "Aspire Asoke-Ratchada",
+   "building_slug": "aspire-rama-9",
+   "building_name": "แอสปาย พระราม 9 (Aspire Rama 9)",
    "zone": "rama9",
    "price_total": 14000,
    "price_per_person": null,
@@ -2502,8 +2520,8 @@
    "date": "2026-07-10",
    "reposts": 2,
    "kind": "transfer",
-   "building_slug": "aspire-asoke-ratchada",
-   "building_name": "Aspire Asoke-Ratchada",
+   "building_slug": "aspire-rama-9",
+   "building_name": "แอสปาย พระราม 9 (Aspire Rama 9)",
    "zone": "rama9",
    "price_total": 10000,
    "price_per_person": null,
