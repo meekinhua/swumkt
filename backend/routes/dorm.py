@@ -2064,8 +2064,12 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
             peeking = set(peeking_l)
             by_source = {}
             by_kind = {}
+            listings_by_zone = {}
             for x in listings:
                 by_kind[x["kind"]] = by_kind.get(x["kind"], 0) + 1
+                z = x.get("zone") or ""
+                if z:
+                    listings_by_zone[z] = listings_by_zone.get(z, 0) + 1
                 if x.get("external"):
                     by_source[x.get("source") or ""] = by_source.get(x.get("source") or "", 0) + 1
             by_zone = {}
@@ -2078,7 +2082,8 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
                 "live": {
                     "listings": len(listings), "mates": len(mates),
                     "buildings": n_buildings, "reviews": n_reviews,
-                    "listings_by_kind": by_kind, "mate_demand_by_zone": by_zone,
+                    "listings_by_kind": by_kind, "listings_by_zone": listings_by_zone,
+                    "mate_demand_by_zone": by_zone,
                     "external": sum(by_source.values()), "external_by_source": by_source,
                     "waiting": sum(1 for x in listings if x["id"] in waiting),
                     "peeking": sum(1 for x in listings if x["id"] in peeking),
@@ -2091,6 +2096,21 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
 
         return await _cached_json(("stats", campus) if campus else ("stats",), 20, _load, request)
 
+    def _compact_listing(x: dict) -> dict:
+        """Trim heavy detail-only fields (full ext_photos gallery & long notes) for list cards."""
+        out = dict(x)
+        ext = out.get("ext_photos")
+        if isinstance(ext, list):
+            out["ext_photos_count"] = len(ext)
+            if len(ext) > 2:
+                out["ext_photos"] = ext[:2]
+        else:
+            out["ext_photos_count"] = 0
+        note = out.get("note")
+        if isinstance(note, str) and len(note) > 180:
+            out["note"] = note[:180]
+        return out
+
     # ---------- listings
     @dorm_router.get("/listings")
     async def list_listings(
@@ -2100,7 +2120,7 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
         amenity: Optional[str] = None, sort: str = "new", limit: int = Query(30, ge=1, le=1000), skip: int = Query(0, ge=0),
         # sort: new (default) | recommended | price | interest | move_in (unknown values fall back to new)
         ids: Optional[str] = None, interested: Optional[int] = None, engaged: Optional[int] = None, external: Optional[int] = None,
-        include_closed: Optional[int] = None, campus: Optional[str] = None,
+        include_closed: Optional[int] = None, campus: Optional[str] = None, compact: int = Query(0, ge=0, le=1),
         u=Depends(get_current_user_optional),
     ):
         await _ensure()
@@ -2109,11 +2129,14 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
             # same public projection, and no view counting
             want = list(dict.fromkeys(s.strip() for s in ids.split(",") if s.strip()))[:50]
             if not want:
-                return {"total": 0, "items": []}
+                return {"total": 0, "has_more": False, "items": []}
             found = await db.dorm_listings.find({**_active_listing_q(), "id": {"$in": want}}, PUBLIC_LISTING).to_list(50)
             pos = {lid: i for i, lid in enumerate(want)}
             found.sort(key=lambda x: pos.get(x["id"], 0))
-            return {"total": len(found), "items": await _annotate(found, u)}
+            annotated = await _annotate(found, u)
+            if compact:
+                annotated = [_compact_listing(x) for x in annotated]
+            return {"total": len(annotated), "has_more": False, "items": annotated}
         async def _load_listings():
             base_f = {**_campus_q(campus)} if campus else {}
             if kind:
@@ -2155,7 +2178,10 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
                 waiting_total = sum(1 for x in rows if not x.get("is_gone") and (x.get("interest_people") or 0) > 0)
                 peeked_total = sum(1 for x in rows if not x.get("is_gone") and (x.get("peek_count") or 0) > 0)
                 items = sort_listings(rows, sort_k)[skip:skip + limit]
-                return {"total": total, "external_total": ext_total, "waiting_total": waiting_total,
+                if compact:
+                    items = [_compact_listing(x) for x in items]
+                return {"total": total, "has_more": (skip + len(items)) < total,
+                        "external_total": ext_total, "waiting_total": waiting_total,
                         "peeked_total": peeked_total, "archived_total": archived_total, "closed_total": closed_total, "items": items}
             active_docs = [d for d in base_docs if not is_listing_gone(d, now_s)]
             archived_total = sum(1 for d in base_docs if is_listing_gone(d, now_s) and is_publicly_archivable(d, cutoff_s))
@@ -2165,12 +2191,15 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
             waiting_total = sum(1 for x in rows if (x.get("interest_people") or 0) > 0)
             peeked_total = sum(1 for x in rows if (x.get("peek_count") or 0) > 0)
             items = sort_listings(rows, sort_k)[skip:skip + limit]
-            return {"total": total, "external_total": ext_total, "waiting_total": waiting_total,
+            if compact:
+                items = [_compact_listing(x) for x in items]
+            return {"total": total, "has_more": (skip + len(items)) < total,
+                    "external_total": ext_total, "waiting_total": waiting_total,
                     "peeked_total": peeked_total, "archived_total": archived_total, "closed_total": 0, "items": items}
 
         if u is None and q is None:
             ckey = ("listings", kind, zone, building, min_price, max_price, gender, amenity,
-                    external, interested, engaged, include_closed, sort, limit, skip)
+                    external, interested, engaged, include_closed, sort, limit, skip, compact)
             if campus:
                 ckey = ckey + (campus,)
             return await _cached_json(ckey, 20, _load_listings, request)
@@ -2607,7 +2636,8 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
             for m in page:
                 m.setdefault("interested_rooms", [])
                 m.setdefault("interested_rooms_total", 0)
-            return {"total": len(items), "items": page, "me": bool(me), "hidden_by_gender": hidden}
+            return {"total": len(items), "has_more": (skip + len(page)) < len(items),
+                    "items": page, "me": bool(me), "hidden_by_gender": hidden}
 
         if u is None:
             ckey = ("mates", gender, zone, budget, move_in, has_room, tag, year, sort, limit, skip)
@@ -3260,21 +3290,37 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
 
     # ---------- buildings + reviews
     async def _building_summaries(items: List[dict]) -> List[dict]:
-        """Batch-enrich building summaries with reviews & active room counts in 2 parallel DB queries."""
+        """Batch-enrich building summaries with reviews, active room counts, and lowest prices in 2 parallel DB queries."""
         if not items:
             return items
         slugs = [b["slug"] for b in items]
-        reviews, counts_raw = await asyncio.gather(
+        reviews, active_rows = await asyncio.gather(
             db.dorm_reviews.find({"building_slug": {"$in": slugs}, "hidden": {"$ne": True}}, {"_id": 0, "building_slug": 1, "ratings": 1}).to_list(20000),
-            db.dorm_listings.aggregate([
-                {"$match": {"building_slug": {"$in": slugs}, **_active_listing_q()}},
-                {"$group": {"_id": "$building_slug", "n": {"$sum": 1}}},
-            ]).to_list(1000),
+            db.dorm_listings.find(
+                {"building_slug": {"$in": slugs}, **_active_listing_q()},
+                {"_id": 0, "building_slug": 1, "price_total": 1, "price_per_person": 1, "people_total": 1},
+            ).to_list(5000),
         )
         rev_by_slug = {}
         for r in reviews:
             rev_by_slug.setdefault(r["building_slug"], []).append(r)
-        count_map = {c["_id"]: int(c["n"]) for c in counts_raw if c.get("_id")}
+        count_map = {}
+        price_map = {}
+        for row in active_rows:
+            bslug = row.get("building_slug")
+            if not bslug:
+                continue
+            count_map[bslug] = count_map.get(bslug, 0) + 1
+            total = int(row.get("price_total") or 0)
+            if total > 0:
+                n = max(1, int(row.get("people_total") or 1))
+                per = int(row.get("price_per_person") or round(total / n))
+                st = price_map.setdefault(bslug, {"total": None, "minPer": None, "minN": 1})
+                if st["total"] is None or total < st["total"]:
+                    st["total"] = total
+                if n > 1 and (st["minPer"] is None or per < st["minPer"]):
+                    st["minPer"] = per
+                    st["minN"] = n
         by_b_chat = load_chat_posts()["by_building"]
         aspect_ids = _ids(REVIEW_ASPECTS)
         for b in items:
@@ -3289,33 +3335,67 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
             b["ratings_avg"] = avg
             b["overall"] = round(sum(avg.values()) / len(avg), 1) if avg else None
             b["active_listings"] = count_map.get(sl, 0)
+            pf = price_map.get(sl)
+            b["price_from"] = pf if (pf and pf["total"] is not None) else None
             b["photos"] = b.get("photos") or []
             b["official_url"] = b.get("official_url")
             b["thumb"] = building_thumb(b["photos"])
             b["chat"] = chat_summary(by_b_chat.get(sl, []))
         return items
 
+    def _compact_building(b: dict) -> dict:
+        """Trim full photo gallery and heavy web review references for building list cards."""
+        out = {k: v for k, v in b.items() if k != "web_review_sources"}
+        out["photos"] = []
+        return out
+
     async def _building_summary(b: dict) -> dict:
         return (await _building_summaries([b]))[0]
 
     @dorm_router.get("/buildings")
-    async def list_buildings(request: Request, zone: Optional[str] = None, q: Optional[str] = None, campus: Optional[str] = None):
+    async def list_buildings(
+        request: Request,
+        zone: Optional[str] = None,
+        type: Optional[str] = None,
+        q: Optional[str] = None,
+        sort: Optional[str] = None,
+        compact: int = Query(0, ge=0, le=1),
+        limit: Optional[int] = Query(None, ge=1, le=500),
+        skip: int = Query(0, ge=0),
+        campus: Optional[str] = None,
+    ):
         await _ensure()
 
         async def _load_buildings():
             f = {**_campus_q(campus)} if campus else {}
             if zone:
                 f["zone"] = zone
+            if type:
+                f["type"] = type
             if q:
                 rx = {"$regex": re.escape(q.strip()[:60]), "$options": "i"}
                 f["$or"] = [{"name": rx}, {"aliases": rx}]
             items = await db.dorm_buildings.find(f, {"_id": 0, "aliases": 0}).sort("name", 1).to_list(500)
             await _building_summaries(items)
-            items.sort(key=lambda b: (-b["active_listings"], -b["review_count"], b["name"]))
-            return {"items": items}
+            if sort == "minutes":
+                items.sort(key=lambda b: (
+                    b.get("minutes_to_swu") or 999,
+                    -(b.get("active_listings") or 0),
+                    -(b.get("review_count") or 0),
+                    b.get("name") or "",
+                ))
+            else:
+                items.sort(key=lambda b: (-b["active_listings"], -b["review_count"], b["name"]))
+            total = len(items)
+            page = items[skip:skip + limit] if limit is not None else items[skip:]
+            if compact:
+                page = [_compact_building(b) for b in page]
+            return {"total": total, "has_more": (skip + len(page)) < total, "items": page}
 
         if q is None:
-            ckey = ("buildings", zone, campus) if campus else ("buildings", zone)
+            ckey = ("buildings", zone, type, sort, compact, limit, skip)
+            if campus:
+                ckey = ckey + (campus,)
             return await _cached_json(ckey, 20, _load_buildings, request)
         return await _load_buildings()
 

@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { RotateCw, Search, X } from 'lucide-react';
 import DormLayout, {
-  BuildingCard, ChipRow, Empty, Note, PageHead, RoomsSwitch, SkeletonBuildingCard, lowestPrice, zoneDot, zoneShort,
+  BuildingCard, ChipRow, Empty, Note, PageHead, RoomsSwitch, SkeletonBuildingCard, zoneDot, zoneShort,
 } from './DormLayout';
 import { API, labelOf, useDormMeta } from './dormApi';
 import { breadcrumbJsonLd, campusOf, canonicalUrl, collectionJsonLd } from './dormSeo';
@@ -11,9 +11,7 @@ import { breadcrumbJsonLd, campusOf, canonicalUrl, collectionJsonLd } from './do
 const TYPE = { condo: 'คอนโด', apartment: 'อพาร์ตเมนต์', dorm: 'หอพัก' };
 const TYPES = [{ id: '', label: 'ทุกประเภท' }, { id: 'condo', label: 'คอนโด' }, { id: 'apartment', label: 'อพาร์ตเมนต์' }, { id: 'dorm', label: 'หอพัก' }];
 const ART = '/dorm/illustrations';
-// nearest first; buildings without a travel estimate go last, then busier ones first
-const byMinutes = (a, b) => (a.minutes_to_swu || 999) - (b.minutes_to_swu || 999)
-  || (b.active_listings || 0) - (a.active_listings || 0) || (b.review_count || 0) - (a.review_count || 0);
+const PAGE_SIZE = 24;
 
 export default function DormBuildingsPage() {
   const meta = useDormMeta();
@@ -32,13 +30,17 @@ export default function DormBuildingsPage() {
   const setZone = (v) => setUrl({ zone: v });
   const setBtype = (v) => setUrl({ type: v });
   const setQ = (v) => { if (v !== (new URLSearchParams(window.location.search).get('q') || '')) setUrl({ q: v }); };
-  const [items, setItems] = useState(null);
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [err, setErr] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [lowest, setLowest] = useState({});
   const [stuck, setStuck] = useState(false);
   const sentinel = useRef(null);
+  const loadMoreRef = useRef(null);
+  const filterKey = `${zone}|${btype}|${q}`;
+  const filterRef = useRef(filterKey);
+  filterRef.current = filterKey;
 
   // search as you type (debounced); the server also matches each building's aliases
   useEffect(() => {
@@ -47,22 +49,53 @@ export default function DormBuildingsPage() {
   }, [text]);
 
   useEffect(() => {
-    setLoading(true); setErr(false);
+    setLoading(true); setLoadingMore(false); setErr(false);
     const ctl = new AbortController();
-    axios.get(`${API}/buildings`, { params: { ...(zone && { zone }), ...(q && { q }) }, signal: ctl.signal })
-      .then((r) => { setItems([...r.data.items].sort(byMinutes)); setLoading(false); })
+    axios.get(`${API}/buildings`, {
+      params: {
+        compact: 1, sort: 'minutes', limit: PAGE_SIZE, skip: 0,
+        ...(zone && { zone }), ...(btype && { type: btype }), ...(q && { q }),
+      },
+      signal: ctl.signal,
+    })
+      .then((r) => { setData(r.data); setLoading(false); })
       .catch((e) => { if (!axios.isCancel(e)) { setErr(true); setLoading(false); } });
     return () => ctl.abort();
-  }, [zone, q, retry]);
-  // lowest active price per building (per person when shared), from the same public listings feed
+  }, [zone, btype, q, retry]);
+
+  const loadMore = useCallback(() => {
+    if (!data?.has_more || loading || loadingMore) return;
+    const reqKey = filterKey;
+    const nextSkip = (data.items || []).length;
+    setLoadingMore(true);
+    axios.get(`${API}/buildings`, {
+      params: {
+        compact: 1, sort: 'minutes', limit: PAGE_SIZE, skip: nextSkip,
+        ...(zone && { zone }), ...(btype && { type: btype }), ...(q && { q }),
+      },
+    })
+      .then((r) => {
+        if (filterRef.current !== reqKey) return;
+        setData((prev) => {
+          if (!prev) return r.data;
+          const seen = new Set((prev.items || []).map((x) => x.slug));
+          const merged = [...(prev.items || []), ...(r.data.items || []).filter((x) => !seen.has(x.slug))];
+          return { ...r.data, items: merged, has_more: Boolean(r.data.has_more) };
+        });
+      })
+      .catch(() => {})
+      .finally(() => { setLoadingMore(false); });
+  }, [data, loading, loadingMore, filterKey, zone, btype, q]);
+
   useEffect(() => {
-    // the whole feed (max 600, like the rooms page), so no building's cheapest room is cut off
-    axios.get(`${API}/listings`, { params: { limit: 600, sort: 'price' } }).then((r) => {
-      const by = {};
-      r.data.items.forEach((x) => { if (x.building_slug) (by[x.building_slug] = by[x.building_slug] || []).push(x); });
-      setLowest(Object.fromEntries(Object.entries(by).map(([k, v]) => [k, lowestPrice(v)])));
-    }).catch(() => {});
-  }, []);
+    const el = loadMoreRef.current;
+    if (!el || !data?.has_more || loading || loadingMore || !('IntersectionObserver' in window)) return undefined;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) loadMore();
+    }, { rootMargin: '400px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [data?.has_more, loading, loadingMore, loadMore]);
   useEffect(() => {
     const el = sentinel.current;
     if (!el || !('IntersectionObserver' in window)) return undefined;
@@ -73,10 +106,11 @@ export default function DormBuildingsPage() {
 
   const zones = [{ id: '', label: 'ทุกโซน' }, ...(meta?.zones || []).map((z) => ({ id: z.id, label: zoneShort(z.label), dot: zoneDot(z.id) }))];
   const clear = () => { setText(''); setUrl({ q: '', zone: '', type: '' }); };
-  const visibleItems = items ? (btype ? items.filter((b) => b.type === btype) : items) : null;
+  const visibleItems = data?.items || null;
+  const total = data?.total ?? (visibleItems ? visibleItems.length : 0);
 
   let body;
-  if (err && !items) {
+  if (err && !visibleItems) {
     body = (
       <Empty title="โหลดรายชื่อตึกไม่สำเร็จ" art={`${ART}/bldg-condo-2.svg`}
              action={<button type="button" className="dm-btn dm-btn-tint" onClick={() => setRetry((n) => n + 1)}><RotateCw size={17} aria-hidden="true" />ลองอีกครั้ง</button>}>
@@ -89,7 +123,7 @@ export default function DormBuildingsPage() {
     body = (
       <div className={`dm-bgrid ${loading ? 'is-stale' : ''}`} aria-busy={loading}>
         {visibleItems.map((b, i) => (
-          <BuildingCard key={b.slug} b={b} tall i={Math.min(i, 6)} priceFrom={lowest[b.slug]}
+          <BuildingCard key={b.slug} b={b} tall i={Math.min(i, 6)} priceFrom={b.price_from}
                         sub={[TYPE[b.type], zoneShort(labelOf(meta?.zones, b.zone))].filter(Boolean).join(', ')} />
         ))}
       </div>
@@ -128,10 +162,29 @@ export default function DormBuildingsPage() {
       </div>
 
       <div className="dm-countline">
-        <span className="dm-count">{visibleItems ? <><b>{visibleItems.length}</b> ตึก{visibleItems.length > 1 && <span className="dm-muted dm-small">เรียงจากใกล้ มศว</span>}</> : <span className="dm-muted">กำลังโหลด</span>}{loading && visibleItems && <i className="dm-spin" aria-hidden="true" />}</span>
+        <span className="dm-count">{visibleItems ? <><b>{total}</b> ตึก{total > 1 && <span className="dm-muted dm-small">เรียงจากใกล้ มศว</span>}</> : <span className="dm-muted">กำลังโหลด</span>}{loading && visibleItems && <i className="dm-spin" aria-hidden="true" />}</span>
       </div>
 
       {body}
+      {visibleItems && visibleItems.length > 0 && (
+        <>
+          <div ref={loadMoreRef} className="dm-loadmore-sentinel" aria-hidden="true" />
+          {(data?.has_more || total > PAGE_SIZE) && (
+            <div className="dm-loadmore">
+              <span className="dm-loadmore-meta">
+                {data?.has_more
+                  ? `แสดง ${visibleItems.length} จาก ${total} ตึก`
+                  : `แสดงครบทั้งหมด ${total} ตึกแล้ว`}
+              </span>
+              {data?.has_more && (
+                <button type="button" className="dm-btn dm-btn-quiet" onClick={loadMore} disabled={loadingMore} data-testid="dorm-buildings-load-more">
+                  {loadingMore ? <><i className="dm-spin" aria-hidden="true" />กำลังโหลดเพิ่ม...</> : 'โหลดตึกเพิ่ม'}
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      )}
 
       <Note className="dm-bnote">
         ข้อมูลตั้งต้นสรุปจากแชทกลุ่ม OpenChat ยังไม่ได้ยืนยันทุกข้อ เวลาเดินทางเป็นค่าประมาณ ถ้าเคยอยู่ตึกไหน ช่วยรีวิวให้รุ่นน้องได้เลย

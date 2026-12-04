@@ -996,3 +996,13 @@ html.dm-in-dorm [data-sonner-toaster][data-y-position='bottom'] .dorm-toast[data
 @media (min-width: 768px) {
   .dm-softclosed { grid-template-columns: 280px minmax(0, 1fr); gap: 24px; padding: 20px; align-items: center; }
 }
+
+/* incremental pagination ("โหลดเพิ่ม") */
+.dm-loadmore-sentinel { height: 1px; width: 100%; pointer-events: none; }
+.dm-loadmore {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  margin: 22px auto 8px; padding: 6px 0; text-align: center;
+}
+.dm-loadmore-meta { font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.dm-loadmore .dm-btn { min-width: 196px; justify-content: center; gap: 8px; }
+.dm-loadmore-end { font-size: 13px; color: var(--mute); }

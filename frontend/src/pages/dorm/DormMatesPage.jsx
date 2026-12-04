@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { Eye, HandHeart, HeartHandshake, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
@@ -10,6 +10,7 @@ import { API, authHeaders, baht, labelOf, thDate, upcomingMonths, useDormMeta } 
 import { breadcrumbJsonLd, campusOf, canonicalUrl, collectionJsonLd } from './dormSeo';
 
 const ART = '/dorm/illustrations';
+const PAGE_SIZE = 24;
 const KEYS = ['gender', 'zone', 'budget', 'move_in', 'has_room', 'tag'];
 const BUDGETS = [3000, 4000, 5000, 6000, 7000, 8000, 10000].map((b) => ({ id: String(b), label: `${baht(b)} บาท` }));
 const EMPTY_F = Object.fromEntries(KEYS.map((k) => [k, '']));
@@ -52,7 +53,7 @@ const MatesArchive = ({ f, hasProfile, primary = false }) => {
     const ctl = new AbortController();
     axios.get(`${API}/chat-posts`, {
       params: {
-        limit: 200,
+        limit: 30,
         ...(kindParam && { kind: kindParam }),
         ...(f.zone && { zone: f.zone }),
         ...(f.budget && { max_price: f.budget }),
@@ -101,12 +102,17 @@ export default function DormMatesPage() {
   const [f, setF] = useState(() => Object.fromEntries(KEYS.map((k) => [k, params.get(k) || ''])));
   const [data, setData] = useState(null);
   const [err, setErr] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [tries, setTries] = useState(0);
   const [engagedRooms, setEngagedRooms] = useState([]);
+  const loadMoreRef = useRef(null);
+  const fKey = `${JSON.stringify(f)}|${token || ''}`;
+  const fRef = useRef(fKey);
+  fRef.current = fKey;
 
   useEffect(() => {
-    const p = { engaged: 1, limit: 24, ...(f.zone && { zone: f.zone }), ...(f.budget && { max_price: f.budget }) };
+    const p = { engaged: 1, limit: 24, compact: 1, ...(f.zone && { zone: f.zone }), ...(f.budget && { max_price: f.budget }) };
     const ctl = new AbortController();
     axios.get(`${API}/listings`, { params: p, ...authHeaders(token), signal: ctl.signal })
       .then((r) => {
@@ -120,14 +126,44 @@ export default function DormMatesPage() {
   }, [f.zone, f.budget, token]);
 
   useEffect(() => {
-    const p = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''));
+    const p = { ...Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '')), limit: PAGE_SIZE, skip: 0 };
     const ctl = new AbortController();
     setErr(false);
+    setLoadingMore(false);
     axios.get(`${API}/mates`, { params: p, ...authHeaders(token), signal: ctl.signal })
       .then((r) => setData(r.data))
-      .catch((e) => { if (!axios.isCancel(e)) { setErr(true); setData({ items: [], total: 0 }); } });
+      .catch((e) => { if (!axios.isCancel(e)) { setErr(true); setData({ items: [], total: 0, has_more: false }); } });
     return () => ctl.abort();
   }, [f, token, tries]);
+
+  const loadMore = useCallback(() => {
+    if (!data?.has_more || loadingMore) return;
+    const reqKey = fKey;
+    const p = { ...Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '')), limit: PAGE_SIZE, skip: (data.items || []).length };
+    setLoadingMore(true);
+    axios.get(`${API}/mates`, { params: p, ...authHeaders(token) })
+      .then((r) => {
+        if (fRef.current !== reqKey) return;
+        setData((prev) => {
+          if (!prev) return r.data;
+          const seen = new Set((prev.items || []).map((x) => x.id));
+          const merged = [...(prev.items || []), ...(r.data.items || []).filter((x) => !seen.has(x.id))];
+          return { ...r.data, items: merged, has_more: Boolean(r.data.has_more) };
+        });
+      })
+      .catch(() => {})
+      .finally(() => { setLoadingMore(false); });
+  }, [data, loadingMore, fKey, f, token]);
+
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !data?.has_more || loadingMore || !('IntersectionObserver' in window)) return undefined;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) loadMore();
+    }, { rootMargin: '400px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [data?.has_more, loadingMore, loadMore]);
 
   // ?focus=<mate id> (the admin's report list links here): scroll to that card once and outline it briefly
   const focusId = params.get('focus') || '';
@@ -162,9 +198,10 @@ export default function DormMatesPage() {
     : hid.mine === hid.total ? 'แต่เพศของเขาไม่ตรงกับเมทที่คุณอยากได้' : 'แต่เพศที่อยากได้ไม่ตรงกัน';
   // One truthful count: everyone else with an open profile (the viewer's own profile is not counted), then how many
   // of them the viewer can actually see (the two-way gender gate hides the rest).
-  const everyone = data ? data.items.length + hid.total - (mine ? 1 : 0) : 0;
+  const everyone = data ? (data.total ?? data.items.length) + hid.total - (mine ? 1 : 0) : 0;
+  const matchedTotal = data ? Math.max(0, (data.total ?? data.items.length) - (mine ? 1 : 0)) : 0;
   const headLine = !others ? '' : !everyone ? 'คนที่กำลังหาเพื่อนร่วมห้อง'
-    : `${anyFilter ? `ตรงกับที่เลือก ${everyone} คน` : `${everyone} ${mine ? 'คนอื่นกำลังหาเมท' : 'คนกำลังหาเมท'}`}${!data.me ? '' : others.length ? ` ${anyFilter ? 'ในนี้' : ''}ตรงกับคุณ ${others.length} คน` : ' ยังไม่มีใครตรงกับคุณ'}`;
+    : `${anyFilter ? `ตรงกับที่เลือก ${everyone} คน` : `${everyone} ${mine ? 'คนอื่นกำลังหาเมท' : 'คนกำลังหาเมท'}`}${!data.me ? '' : matchedTotal ? ` ${anyFilter ? 'ในนี้' : ''}ตรงกับคุณ ${matchedTotal} คน` : ' ยังไม่มีใครตรงกับคุณ'}`;
   const quick = [
     { k: 'has_room', v: 'true', label: 'มีห้องแล้ว หาคนหาร' },
     { k: 'has_room', v: 'false', label: 'ยังไม่มีห้อง' },
@@ -223,7 +260,24 @@ export default function DormMatesPage() {
           เช็กอินเทอร์เน็ตแล้วลองใหม่
         </Empty>
       ) : others.length ? (
-        <div className="dm-mates">{others.map((m, i) => <MateCard key={m.id} m={m} i={i} />)}</div>
+        <>
+          <div className="dm-mates">{others.map((m, i) => <MateCard key={m.id} m={m} i={i} />)}</div>
+          <div ref={loadMoreRef} className="dm-loadmore-sentinel" aria-hidden="true" />
+          {(data?.has_more || matchedTotal > PAGE_SIZE) && (
+            <div className="dm-loadmore">
+              <span className="dm-loadmore-meta">
+                {data?.has_more
+                  ? `แสดง ${others.length} จาก ${matchedTotal} คน`
+                  : `แสดงครบทั้งหมด ${matchedTotal} คนแล้ว`}
+              </span>
+              {data?.has_more && (
+                <button type="button" className="dm-btn dm-btn-quiet" onClick={loadMore} disabled={loadingMore} data-testid="dorm-mates-load-more">
+                  {loadingMore ? <><i className="dm-spin" aria-hidden="true" />กำลังโหลดเพิ่ม...</> : 'โหลดรายชื่อเพิ่ม'}
+                </button>
+              )}
+            </div>
+          )}
+        </>
       ) : hid.total > 0 ? (
         <Empty title={`มี ${hid.total} คนกำลังหาเมท ${hiddenWhy}`} art={`${ART}/empty-mates.svg`} className="dm-mates-hidden"
                action={(
@@ -275,7 +329,7 @@ export default function DormMatesPage() {
                footer={(
                  <>
                    <button type="button" className="dm-btn dm-btn-quiet" onClick={() => setF({ ...EMPTY_F, has_room: f.has_room })}>ล้างทั้งหมด</button>
-                   <button type="button" className="dm-btn dm-btn-ink" onClick={() => setSheet(false)}>ดู {others?.length ?? ''} คน</button>
+                   <button type="button" className="dm-btn dm-btn-ink" onClick={() => setSheet(false)}>ดู {others ? matchedTotal : ''} คน</button>
                  </>
                )}>
           <div className="dm-mt-stack"><Selects f={f} set={set} meta={meta} /></div>

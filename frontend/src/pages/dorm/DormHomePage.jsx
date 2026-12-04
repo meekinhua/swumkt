@@ -7,7 +7,7 @@ import DormLayout, {
   Avatar, Band, BuildingCard, ChipRow, ListingCard, ListingOrGroup, Note, Rail, Seg, Skeleton, SkeletonBuildingCard, SkeletonCard, Swap,
   modeIcon, modeLabel, periodTh, zoneShort,
 } from './DormLayout';
-import { API, BUDGET_PRESETS, authHeaders, baht, budgetPreset, groupLookalikes, perPersonOf, splitDemo, useBuildings, useDormMeta, useMediaQuery, zoneMinutes } from './dormApi';
+import { API, BUDGET_PRESETS, authHeaders, baht, budgetPreset, groupLookalikes, splitDemo, useBuildings, useDormMeta, useMediaQuery, zoneMinutes } from './dormApi';
 import { campusOf, canonicalUrl, homeJsonLd } from './dormSeo';
 
 const ART = '/dorm/illustrations';
@@ -18,12 +18,6 @@ const PATHS = [
 ];
 const ZONE_TINTS = ['var(--tint-mint)', 'var(--tint-sky)', 'var(--tint-sun)', 'var(--tint-rose)', 'var(--tint-lilac)', 'var(--khlong-tint)'];
 const hideBroken = (e) => { e.currentTarget.style.visibility = 'hidden'; };
-
-const inBudget = (v, p) => {
-  if (!p.min && !p.max) return true;
-  if (!v) return false;
-  return (!p.min || v >= p.min) && (!p.max || v <= p.max);
-};
 
 // The living scene: city pinned to the hero bottom, two clouds drifting, a boat gliding on the khlong.
 const Scene = () => (
@@ -43,8 +37,9 @@ export default function DormHomePage() {
   const desk = useMediaQuery('(min-width: 1024px)');
   const [stats, setStats] = useState(null);
   const [chat, setChat] = useState(null);
-  const [listings, setListings] = useState(null);
-  const [mates, setMates] = useState(null);
+  const [listingsData, setListingsData] = useState(null);
+  const [engagedData, setEngagedData] = useState(null);
+  const [matesData, setMatesData] = useState(null);
   const [hasProfile, setHasProfile] = useState(false);
   const { token } = useAuth();
   // signed in with a mate profile: the mates band offers editing it, not creating one
@@ -55,24 +50,48 @@ export default function DormHomePage() {
   const [mode, setMode] = useState('rooms');
   const [zone, setZone] = useState('');
   const [budget, setBudget] = useState('');
+  const preset = budgetPreset(budget);
 
   useEffect(() => {
     axios.get(`${API}/stats`).then((r) => { setStats(r.data.live); setChat(r.data.chat || null); }).catch(() => setStats(null));
-    axios.get(`${API}/mates`, { params: { limit: 200, sort: 'new' } }).then((r) => setMates(r.data.items)).catch(() => setMates([]));
   }, []);
-  // one fetch feeds the rail, waiting/peeked sections, per-zone counts, and live search count (refetches on token change for my_interest)
   useEffect(() => {
-    axios.get(`${API}/listings`, { params: { limit: 600, sort: 'recommended' }, ...authHeaders(token) })
-      .then((r) => setListings(r.data.items)).catch(() => setListings([]));
-  }, [token]);
+    const ctl = new AbortController();
+    axios.get(`${API}/mates`, {
+      params: { limit: 24, sort: 'new', ...(zone && { zone }), ...(preset.max && { budget: preset.max }) },
+      signal: ctl.signal,
+    })
+      .then((r) => setMatesData(r.data))
+      .catch((e) => { if (!axios.isCancel(e)) setMatesData({ items: [], total: 0 }); });
+    return () => ctl.abort();
+  }, [zone, preset.max]);
+  // Server-filtered compact fetch feeds the rail and live search count without downloading hundreds of cards.
+  useEffect(() => {
+    const ctl = new AbortController();
+    const filterParams = {
+      ...(zone && { zone }),
+      ...(preset.min && { min_price: preset.min }),
+      ...(preset.max && { max_price: preset.max }),
+    };
+    axios.get(`${API}/listings`, { params: { limit: 24, sort: 'recommended', compact: 1, ...filterParams }, ...authHeaders(token), signal: ctl.signal })
+      .then((r) => setListingsData(r.data))
+      .catch((e) => { if (!axios.isCancel(e)) setListingsData({ items: [], total: 0 }); });
+    axios.get(`${API}/listings`, { params: { engaged: 1, limit: 12, sort: 'interest', compact: 1, ...filterParams }, ...authHeaders(token), signal: ctl.signal })
+      .then((r) => setEngagedData(r.data))
+      .catch((e) => { if (!axios.isCancel(e)) setEngagedData({ items: [], total: 0, waiting_total: 0, peeked_total: 0 }); });
+    return () => ctl.abort();
+  }, [token, zone, preset.min, preset.max]);
 
+  const listings = listingsData ? listingsData.items : null;
+  const mates = matesData ? matesData.items : null;
   const zoneList = useMemo(() => (meta?.zones || []).filter((z) => z.id !== 'other'), [meta]);
+  const zoneCounts = stats?.listings_by_zone || null;
   // the tiles cover every room: "อื่นๆ" gets a tile too when it has rooms, so the tiles add up to the total
-  const otherRooms = (listings || []).some((x) => x.zone === 'other');
+  const otherRooms = Boolean(zoneCounts?.other);
   const tileZones = useMemo(() => (otherRooms ? (meta?.zones || []) : zoneList), [otherRooms, meta, zoneList]);
   const zones = useMemo(() => tileZones.map((z) => {
     const fastest = (buildings || []).filter((b) => b.zone === z.id && b.minutes_to_swu).sort((a, b) => a.minutes_to_swu - b.minutes_to_swu)[0];
-    const rooms = (listings || []).filter((x) => x.zone === z.id).length;
+    const rooms = zoneCounts ? (zoneCounts[z.id] || 0) : 0;
     const t = fastest ? { minutes: fastest.minutes_to_swu, mode: fastest.travel_mode, guess: false }
       : { ...(zoneMinutes(buildings, z.id) || {}), guess: true };
     // per-person prices seen in the OpenChat archive: the middle half from 5 ads (nearest-rank, so both ends
@@ -80,15 +99,13 @@ export default function DormHomePage() {
     const pp = chat?.by_zone?.[z.id]?.per_person;
     const seen = !pp || pp.n < 2 ? null : pp.n >= 5 ? { lo: pp.p25, hi: pp.p75, n: pp.n, mid: true } : { lo: pp.min, hi: pp.max, n: pp.n, mid: false };
     return { ...z, rooms, t, seen };
-  }), [tileZones, buildings, listings, chat]);
+  }), [tileZones, buildings, zoneCounts, chat]);
 
-  const preset = budgetPreset(budget);
   const filtered = !!(zone || budget);
-  const roomCount = listings ? listings.filter((x) => (!zone || x.zone === zone) && inBudget(perPersonOf(x), preset)).length : null;
-  const mateCount = mates ? mates.filter((m) => (!zone || !(m.zones || []).length || m.zones.includes(zone))
-    && (!preset.max || (m.budget_min != null && m.budget_min <= preset.max))).length : null;
-  const totalRooms = stats?.listings ?? listings?.length ?? 0;
-  const totalMates = stats?.mates ?? mates?.length ?? 0;
+  const roomCount = listingsData ? listingsData.total : null;
+  const mateCount = matesData ? matesData.total : null;
+  const totalRooms = stats?.listings ?? (!filtered ? listingsData?.total : 0) ?? 0;
+  const totalMates = stats?.mates ?? (!filtered ? matesData?.total : 0) ?? 0;
 
   let go;
   let goAll = false;
@@ -134,21 +151,19 @@ export default function DormHomePage() {
     return <>เปิดรับประกาศแรกอยู่ ลงฟรี</>;
   })() : null;
 
-  // The rail under the search card follows the chips live (client-side, same feed as the counts).
-  const matched = listings ? listings.filter((x) => (!zone || x.zone === zone) && inBudget(perPersonOf(x), preset)) : null;
+  const matched = listings;
   const engagedRooms = useMemo(() => {
-    const src = matched || [];
-    return src.filter((x) => (x.interest_people || 0) > 0 || (x.peek_count || 0) > 0)
-      .slice()
+    const src = engagedData?.items || [];
+    return src.slice()
       .sort((a, b) => Number((b.interest_people || 0) > 0) - Number((a.interest_people || 0) > 0)
         || (b.interest_people || 0) - (a.interest_people || 0)
         || (b.peek_count || 0) - (a.peek_count || 0));
-  }, [matched]);
+  }, [engagedData]);
   const latest = matched ? groupLookalikes(matched).slice(0, 8) : null;
-  const noListings = listings !== null && listings.length === 0;
-  const railTitle = <Swap k={filtered ? `m${matched?.length}` : 'new'}>{filtered ? `ตรงกับที่เลือก ${matched?.length ?? ''} ห้อง` : 'ห้องแนะนำ'}</Swap>;
-  const railLabel = filtered ? `ห้องที่ตรงกับที่เลือก ${matched?.length ?? ''} ห้อง` : 'ห้องแนะนำ';
-  const railLink = <Link to={filtered && matched?.length ? `/dorm/rooms?${new URLSearchParams({ ...(zone && { zone }), ...(preset.min && { min_price: preset.min }), ...(preset.max && { max_price: preset.max }) })}` : '/dorm/rooms'}>ดูทั้งหมด</Link>;
+  const noListings = stats ? (stats.listings || 0) === 0 : (listings !== null && !filtered && roomCount === 0);
+  const railTitle = <Swap k={filtered ? `m${roomCount}` : 'new'}>{filtered ? `ตรงกับที่เลือก ${roomCount ?? ''} ห้อง` : 'ห้องแนะนำ'}</Swap>;
+  const railLabel = filtered ? `ห้องที่ตรงกับที่เลือก ${roomCount ?? ''} ห้อง` : 'ห้องแนะนำ';
+  const railLink = <Link to={filtered && roomCount ? `/dorm/rooms?${new URLSearchParams({ ...(zone && { zone }), ...(preset.min && { min_price: preset.min }), ...(preset.max && { max_price: preset.max }) })}` : '/dorm/rooms'}>ดูทั้งหมด</Link>;
   const clearPick = () => { setZone(''); setBudget(''); };
   const nearB = useMemo(() => (buildings || []).filter((b) => b.minutes_to_swu)
     .sort((a, b) => a.minutes_to_swu - b.minutes_to_swu || (b.active_listings || 0) - (a.active_listings || 0)).slice(0, 8), [buildings]);
@@ -197,10 +212,11 @@ export default function DormHomePage() {
   );
 
   // Surface waiting rooms ("รอหาร") immediately followed by peeked rooms ("เล็งอยู่") to nudge peekers into sharing.
-  const waitOnlyN = engagedRooms.filter((x) => (x.interest_people || 0) > 0).length;
-  const peekOnlyN = engagedRooms.length - waitOnlyN;
+  const engagedTotal = engagedData?.total ?? engagedRooms.length;
+  const waitOnlyN = engagedData?.waiting_total ?? engagedRooms.filter((x) => (x.interest_people || 0) > 0).length;
+  const peekOnlyN = Math.max(0, engagedTotal - waitOnlyN);
   const waitTitle = !engagedRooms.length ? ''
-    : waitOnlyN > 0 && peekOnlyN > 0 ? `ห้องที่มีคนรอหารและเล็งอยู่ ${engagedRooms.length} ห้อง`
+    : waitOnlyN > 0 && peekOnlyN > 0 ? `ห้องที่มีคนรอหารและเล็งอยู่ ${engagedTotal} ห้อง`
       : waitOnlyN > 0 ? `ห้องที่มีคนรอหาร ${waitOnlyN} ห้อง` : `ห้องที่มีคนเล็งอยู่ ${peekOnlyN} ห้อง`;
   const waitLink = <Link to={peekOnlyN > 0 ? '/dorm/rooms?engaged=1&sort=interest' : '/dorm/rooms?interested=1&sort=interest'} data-testid="dorm-home-wait-all">ดูทั้งหมด</Link>;
   const waitSec = !engagedRooms.length ? null : desk ? (
@@ -224,7 +240,7 @@ export default function DormHomePage() {
           const I = modeIcon(z.t.mode);
           return (
             <Link key={z.id} to={`/dorm/rooms?zone=${z.id}`} className="dm-zcard dm-press dm-lift" style={{ '--zt': ZONE_TINTS[i % ZONE_TINTS.length] }}
-                  aria-label={`โซน ${zoneShort(z.label)}${z.t.minutes ? ` ประมาณ ${z.t.minutes} นาทีถึง มศว` : ''}${listings ? (z.rooms ? ` มี ${z.rooms} ห้อง` : ' ยังไม่มีห้อง') : ''}${z.seen ? ` ในแชทเคยเห็น ${baht(z.seen.lo)} ถึง ${baht(z.seen.hi)} บาทต่อคน` : ''}`}>
+                  aria-label={`โซน ${zoneShort(z.label)}${z.t.minutes ? ` ประมาณ ${z.t.minutes} นาทีถึง มศว` : ''}${zoneCounts ? (z.rooms ? ` มี ${z.rooms} ห้อง` : ' ยังไม่มีห้อง') : ''}${z.seen ? ` ในแชทเคยเห็น ${baht(z.seen.lo)} ถึง ${baht(z.seen.hi)} บาทต่อคน` : ''}`}>
               <span className="dm-zcard-name">{zoneShort(z.label)}</span>
               {z.t.minutes ? (
                 <>
@@ -237,7 +253,7 @@ export default function DormHomePage() {
                   เคยเห็น <span className="dm-nowrap">{z.seen.lo === z.seen.hi ? baht(z.seen.lo) : `${baht(z.seen.lo)}–${baht(z.seen.hi)}`} ฿/คน</span>
                 </span>
               )}
-              {listings ? <span className={`dm-zcard-avail ${z.rooms ? '' : 'none'}`}>{z.rooms ? `มี ${z.rooms} ห้อง` : 'ยังไม่มีห้อง'}</span>
+              {zoneCounts ? <span className={`dm-zcard-avail ${z.rooms ? '' : 'none'}`}>{z.rooms ? `มี ${z.rooms} ห้อง` : 'ยังไม่มีห้อง'}</span>
                 : <span className="dm-zcard-avail none">&nbsp;</span>}
             </Link>
           );
@@ -284,7 +300,7 @@ export default function DormHomePage() {
     <Rail title="ตึกใกล้ มศว" label="ตึกใกล้ มศว" size="sm" link={<Link to="/dorm/buildings">ดูทุกตึก</Link>}>{bCards}</Rail>
   );
 
-  const mateRoomsTitle = `ห้องที่มีคนสนใจหาเมทและเล็งอยู่${engagedRooms.length > 0 ? ` (${engagedRooms.length})` : ''}`;
+  const mateRoomsTitle = `ห้องที่มีคนสนใจหาเมทและเล็งอยู่${engagedTotal > 0 ? ` (${engagedTotal})` : ''}`;
   const mateRoomsLink = <Link to="/dorm/rooms?engaged=1&sort=interest">ดูห้องทั้งหมด</Link>;
   const mateRoomsSec = mode !== 'mates' ? null : !desk && listings !== null && engagedRooms.length > 0 ? (
     <Rail title={mateRoomsTitle} label={mateRoomsTitle} sub={tierLegend} testid="dorm-home-mate-rooms" className="dm-waitsec" link={mateRoomsLink}>

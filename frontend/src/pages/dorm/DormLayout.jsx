@@ -705,13 +705,14 @@ export const Cover = ({ x, eager = false, note = true, building = null }) => {
   const fail = (u) => setBad((b) => (b.includes(u) ? b : [...b, u]));
   const extList = !ph ? (x.ext_photos || []).filter((p) => p?.url && !bad.includes(p.url)) : [];
   const ext = extList[0];
+  const extTotalCount = Math.max(Number(x.ext_photos_count) || 0, extList.length);
   const bp = !ph && !ext ? buildingThumb(building) : null;
   const useBp = bp && !bad.includes(bp.url);
   if (ext) {
     return (
       <div className="dm-cover is-photo is-ext" title={`ภาพจาก ${ext.credit}`}>
         <RemoteImg key={ext.url} src={ext.url} eager={eager} onFail={fail} />
-        {extList.length > 1 && <span className="dm-cover-count"><Camera size={12} aria-hidden="true" />{extList.length}<span className="dm-sr"> รูป</span></span>}
+        {extTotalCount > 1 && <span className="dm-cover-count"><Camera size={12} aria-hidden="true" />{extTotalCount}<span className="dm-sr"> รูป</span></span>}
       </div>
     );
   }

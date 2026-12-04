@@ -55,7 +55,7 @@ const bFresh = () => bCache && Date.now() - bAt < B_TTL;
 export const loadBuildings = (fresh = false) => {
   if (fresh) { bAt = 0; bPromise = null; }
   if (bFresh()) return Promise.resolve(bCache);
-  bPromise = bPromise || axios.get(`${API}/buildings`)
+  bPromise = bPromise || axios.get(`${API}/buildings`, { params: { compact: 1 } })
     .then((r) => {
       bCache = r.data.items; bAt = Date.now(); bPromise = null;
       window.dispatchEvent(new CustomEvent(B_EVENT));

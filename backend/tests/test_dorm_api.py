@@ -1475,5 +1475,65 @@ def test_dorm_concurrent_public_endpoints():
     assert len(l_data.get("items") or []) > 0
 
 
+def test_compact_pagination_and_stats_zone_counts():
+    # 1) Listings compact pagination
+    p1 = requests.get(f"{BASE}/dorm/listings", params={"limit": 24, "skip": 0, "sort": "recommended", "compact": 1}, timeout=15)
+    assert p1.status_code == 200
+    d1 = p1.json()
+    assert isinstance(d1.get("has_more"), bool)
+    assert len(d1["items"]) <= 24
+    if d1["total"] > 24:
+        assert d1["has_more"] is True
+        p2 = requests.get(f"{BASE}/dorm/listings", params={"limit": 24, "skip": 24, "sort": "recommended", "compact": 1}, timeout=15).json()
+        ids1 = {x["id"] for x in d1["items"]}
+        ids2 = {x["id"] for x in p2["items"]}
+        assert not (ids1 & ids2), "Paginated slices should not overlap"
+    for x in d1["items"]:
+        assert len(x.get("ext_photos") or []) <= 2
+        assert "ext_photos_count" in x
+        assert len(x.get("note") or "") <= 180
+
+    # 2) Buildings compact pagination + precomputed price_from + minutes sort
+    b1 = requests.get(
+        f"{BASE}/dorm/buildings",
+        params={"compact": 1, "limit": 12, "skip": 0, "sort": "minutes"},
+        timeout=15,
+    )
+    assert b1.status_code == 200
+    bd = b1.json()
+    assert bd["total"] >= 100
+    assert bd["has_more"] is True
+    assert len(bd["items"]) == 12
+    assert all((b.get("photos") or []) == [] for b in bd["items"])
+    assert all("web_review_sources" not in b for b in bd["items"])
+    mins = [b.get("minutes_to_swu") or 999 for b in bd["items"]]
+    assert mins == sorted(mins)
+    priced = [b for b in bd["items"] if b.get("active_listings", 0) > 0 and b.get("price_from")]
+    assert priced, "Expected at least one active building to carry backend precomputed price_from"
+    assert {"total", "minPer", "minN"} <= set(priced[0]["price_from"].keys())
+
+    # Type filter on buildings endpoint
+    condos = requests.get(f"{BASE}/dorm/buildings", params={"compact": 1, "type": "condo", "limit": 10}, timeout=15).json()
+    assert condos["items"] and all(b.get("type") == "condo" for b in condos["items"])
+
+    # 3) Stats exposes listings_by_zone so DormHomePage does not need all listings
+    st = requests.get(f"{BASE}/dorm/stats", timeout=15)
+    assert st.status_code == 200
+    live = st.json()["live"]
+    lbz = live.get("listings_by_zone")
+    assert isinstance(lbz, dict)
+    assert sum(lbz.values()) <= live["listings"]
+    assert all(isinstance(v, int) and v >= 0 for v in lbz.values())
+
+    # 4) Brand Monitor industries list strips heavy association_landscape & insights
+    bm = requests.get(f"{BASE}/brand-monitor/industries", timeout=15)
+    assert bm.status_code == 200
+    for ind in bm.json().get("items") or []:
+        ls = ind.get("latest_summary")
+        if isinstance(ls, dict):
+            assert "association_landscape" not in ls
+            assert "insights" not in ls
+
+
 
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigationType, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { ArrowDownUp, Eye, Footprints, HandHeart, History, RotateCw, Search, SlidersHorizontal, X } from 'lucide-react';
@@ -16,6 +16,7 @@ const SORTS = [{ id: 'price', label: 'ถูกที่สุด' }, { id: 'new
 const GENDERS = [{ id: 'any', label: 'ทุกเพศ' }, { id: 'female', label: 'ผู้หญิงอยู่ได้' }, { id: 'male', label: 'ผู้ชายอยู่ได้' }];
 const QUICK_BUDGETS = BUDGET_PRESETS.filter((b) => b.id);
 const ART = '/dorm/illustrations';
+const PAGE_SIZE = 24;
 
 // Last result per query (this page load), so coming back from a room paints instantly at the same spot.
 let lastList = null;
@@ -72,7 +73,7 @@ const RoomsArchive = ({ f }) => {
     .filter(([, v]) => v)).toString();
   useEffect(() => {
     const ctl = new AbortController();
-    axios.get(`${API}/chat-posts?${qs}`, { params: { limit: 200 }, signal: ctl.signal })
+    axios.get(`${API}/chat-posts?${qs}`, { params: { limit: 30 }, signal: ctl.signal })
       .then((r) => setD({ qs, ...r.data })).catch((e) => { if (!axios.isCancel(e)) setD(null); });
     return () => ctl.abort();
   }, [qs]);
@@ -105,10 +106,12 @@ export default function DormRoomsPage() {
   const apiQs = FIELDS.filter((k) => f[k]).map((k) => `${k}=${encodeURIComponent(f[k])}`).join('&');
   const [data, setData] = useState(() => (lastList && lastList.qs === apiQs ? lastList.data : null));
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [err, setErr] = useState(false);
   const [retry, setRetry] = useState(0);
   const [stuck, setStuck] = useState(false);
   const sentinel = useRef(null);
+  const loadMoreRef = useRef(null);
   const quickRef = useEdgeFade();
   const kindsRef = useEdgeFade();
   const qsRef = useRef(apiQs);
@@ -116,18 +119,51 @@ export default function DormRoomsPage() {
 
   useEffect(() => { rememberRooms(apiQs); }, [apiQs]);
   useEffect(() => {
-    setLoading(true); setErr(false);
+    setLoading(true); setLoadingMore(false); setErr(false);
     // abort the previous request so a slow, older response can't overwrite newer filters;
     // the old cards stay on screen (dimmed) until the new ones land, so nothing jumps
     const ctl = new AbortController();
-    // signed in: the cards also say which rooms you pressed interest on
-    // the whole result set (a few hundred at most), so look-alike rooms group honestly and none is cut off
     const q = Object.fromEntries(new URLSearchParams(apiQs));
-    axios.get(`${API}/listings`, { params: { ...q, sort: q.sort || 'recommended', limit: 600 }, ...authHeaders(token), signal: ctl.signal })
+    const restoreCount = (navType === 'POP' && lastList && lastList.qs === apiQs && retry === 0 && lastList.data?.items?.length > PAGE_SIZE)
+      ? Math.min(240, lastList.data.items.length)
+      : PAGE_SIZE;
+    axios.get(`${API}/listings`, { params: { ...q, sort: q.sort || 'recommended', limit: restoreCount, skip: 0, compact: 1 }, ...authHeaders(token), signal: ctl.signal })
       .then((r) => { lastList = { qs: apiQs, data: r.data }; setData(r.data); setLoading(false); })
       .catch((e) => { if (!axios.isCancel(e)) { setErr(true); setLoading(false); } });
     return () => ctl.abort();
   }, [apiQs, retry, token]);
+
+  const loadMore = useCallback(() => {
+    if (!data?.has_more || loading || loadingMore) return;
+    const targetQs = apiQs;
+    const q = Object.fromEntries(new URLSearchParams(targetQs));
+    const nextSkip = (data.items || []).length;
+    setLoadingMore(true);
+    axios.get(`${API}/listings`, { params: { ...q, sort: q.sort || 'recommended', limit: PAGE_SIZE, skip: nextSkip, compact: 1 }, ...authHeaders(token) })
+      .then((r) => {
+        if (qsRef.current !== targetQs) return;
+        setData((prev) => {
+          if (!prev) return r.data;
+          const seen = new Set((prev.items || []).map((x) => x.id));
+          const merged = [...(prev.items || []), ...(r.data.items || []).filter((x) => !seen.has(x.id))];
+          const next = { ...r.data, items: merged, has_more: Boolean(r.data.has_more) };
+          lastList = { qs: targetQs, data: next };
+          return next;
+        });
+      })
+      .catch(() => {})
+      .finally(() => { setLoadingMore(false); });
+  }, [data, loading, loadingMore, apiQs, token]);
+
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !data?.has_more || loading || loadingMore || !('IntersectionObserver' in window)) return undefined;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) loadMore();
+    }, { rootMargin: '400px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [data?.has_more, loading, loadingMore, loadMore]);
 
   // Remember where the list was when a room is opened (saved at the click: by unmount time the page
   // may already be hidden behind a loading fallback), and return there on back/forward.
@@ -354,6 +390,25 @@ export default function DormRoomsPage() {
           )}
 
           {list}
+          {items && items.length > 0 && (
+            <>
+              <div ref={loadMoreRef} className="dm-loadmore-sentinel" aria-hidden="true" />
+              {(data?.has_more || (total || 0) > PAGE_SIZE) && (
+                <div className="dm-loadmore">
+                  <span className="dm-loadmore-meta">
+                    {data?.has_more
+                      ? `แสดง ${items.length} จาก ${total} ห้อง`
+                      : `แสดงครบทั้งหมด ${total} ห้องแล้ว`}
+                  </span>
+                  {data?.has_more && (
+                    <button type="button" className="dm-btn dm-btn-quiet" onClick={loadMore} disabled={loadingMore} data-testid="dorm-rooms-load-more">
+                      {loadingMore ? <><i className="dm-spin" aria-hidden="true" />กำลังโหลดเพิ่ม...</> : 'โหลดห้องเพิ่ม'}
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
           <RoomsArchive f={f} />
         </div>
       </div>

@@ -451,6 +451,12 @@ def get_brand_monitor_routes(db, get_current_user, get_current_user_optional) ->
         items = []
         for r in rows:
             s = snaps_by_id.get(r.get("latest_snapshot_id") or "")
+            raw_sum = s.get("summary") if s else None
+            compact_sum = (
+                {k: v for k, v in raw_sum.items() if k not in ("association_landscape", "insights")}
+                if isinstance(raw_sum, dict)
+                else raw_sum
+            )
             items.append({
                 "slug": r["slug"],
                 "name": r.get("name"),
@@ -467,7 +473,7 @@ def get_brand_monitor_routes(db, get_current_user, get_current_user_optional) ->
                 "last_refreshed_at": r.get("last_refreshed_at"),
                 "latest_snapshot_id": r.get("latest_snapshot_id"),
                 "latest_source": s.get("source") if s else None,
-                "latest_summary": s.get("summary") if s else None,
+                "latest_summary": compact_sum,
             })
 
         cfg = await db.brand_monitor_config.find_one({"key": "global"}, {"_id": 0}) or {
