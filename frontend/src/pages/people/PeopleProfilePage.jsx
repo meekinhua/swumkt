@@ -4,6 +4,7 @@ import { Topbar, Footer, Eyebrow } from '@/pages/swumkt/SwumktComponents';
 import useDocumentMeta from '@/hooks/useDocumentMeta';
 import { useFacultyProfile } from '@/hooks/queries';
 import ShareBar from '@/components/ShareBar';
+import FacultyCoursesSection from '@/pages/people/FacultyCoursesSection';
 import {
   Portrait, ProtectedEmail, ProfileLinks, PaperRow, photoSrc,
 } from '@/pages/people/peopleShared';
@@ -211,6 +212,8 @@ const PeopleProfilePage = () => {
               <ShareBar kind="people" idOrSlug={f.slug} title={f.display_name_th} compact />
             </div>
           </section>
+
+          <FacultyCoursesSection faculty={f} />
 
           {data.articles?.length > 0 && (
             <section className="swu-container" style={{ padding: '0 32px 40px' }}>

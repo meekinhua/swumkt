@@ -369,3 +369,34 @@ def test_dorm_and_cms_wildcards_are_isolated():
 ])
 def test_dorm_human_only_and_unlisted_writes_are_refused(method, path):
     assert api_keys.required_scope(method, path) is None
+
+
+# ---- pure: coursework & legacy submission scopes ---------------------------
+
+def test_coursework_and_legacy_routes_map_to_expected_scopes():
+    assert api_keys.required_scope("GET", "/api/coursework/all-systems") == "coursework.read"
+    assert api_keys.required_scope("GET", "/api/coursework/courses/graphic-for-marketing-69-1/grading-pack") == "coursework.read"
+    assert api_keys.required_scope("GET", "/api/coursework/legacy/c1/grading-pack") == "coursework.read"
+    assert api_keys.required_scope("GET", "/api/courses/c1/submissions") == "coursework.read"
+    assert api_keys.required_scope("GET", "/api/courses") == "coursework.read"
+    assert api_keys.required_scope("PATCH", "/api/coursework/submissions/sub1/grade") == "coursework.grade"
+    assert api_keys.required_scope("POST", "/api/coursework/courses/c1/grades/batch") == "coursework.grade"
+    assert api_keys.required_scope("POST", "/api/coursework/legacy/c1/grades/batch") == "coursework.grade"
+    assert api_keys.required_scope("POST", "/api/coursework/courses") == "coursework.write"
+    assert api_keys.required_scope("PUT", "/api/coursework/courses/c1") == "coursework.write"
+    assert api_keys.required_scope("POST", "/api/coursework/courses/c1/peer-assign") == "coursework.write"
+    assert api_keys.required_scope("GET", "/api/coursework/courses/c1/peer-assignments") == "coursework.read"
+    # Unlisted student submission writes are NOT granted to coursework keys
+    assert api_keys.required_scope("PUT", "/api/coursework/courses/c1/my-submission") is None
+
+
+def test_coursework_wildcard_is_isolated():
+    for s in ("coursework.read", "coursework.grade", "coursework.write"):
+        assert api_keys.scope_allows([api_keys.COURSEWORK_WILDCARD], s)
+        assert not api_keys.scope_allows([api_keys.WILDCARD], s)
+        assert not api_keys.scope_allows([api_keys.DORM_WILDCARD], s)
+    assert not api_keys.scope_allows([api_keys.COURSEWORK_WILDCARD], "cms.read")
+    assert not api_keys.scope_allows([api_keys.COURSEWORK_WILDCARD], "dorm.read")
+    assert api_keys.scope_allows(["coursework.read"], "coursework.read")
+    assert not api_keys.scope_allows(["coursework.read"], "coursework.grade")
+    assert not api_keys.scope_allows(["coursework.read"], "coursework.write")

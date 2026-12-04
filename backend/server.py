@@ -8451,6 +8451,11 @@ from routes.faculty import get_faculty_routes
 api_router.include_router(get_faculty_routes(
     db, get_current_user, _require_admin, snapshot=content_ops_routes.snapshot))
 
+# ============ COURSEWORK — Faculty term work & assignment submissions ============
+from routes.coursework import get_coursework_routes, seed_faculty_courses
+
+api_router.include_router(get_coursework_routes(db, get_current_user, get_current_user_optional))
+
 # ============ CONJOINT ANALYSIS ============
 from routes.conjoint import get_conjoint_routes
 
@@ -8746,6 +8751,13 @@ async def startup_db_client():
             logging.info(f"[LAYOFF-PORTAL] Seeded starter articles: {lo_res}")
     except Exception as e:
         logging.warning(f"[LAYOFF-PORTAL] Skipped startup seed: {e}")
+
+    try:
+        cw_res = await seed_faculty_courses(db)
+        if cw_res.get("inserted"):
+            logging.info(f"[COURSEWORK] Seeded faculty courses: {cw_res}")
+    except Exception as e:
+        logging.warning(f"[COURSEWORK] Skipped startup seed: {e}")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

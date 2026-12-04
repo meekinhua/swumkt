@@ -62,16 +62,22 @@ SCOPES: Dict[str, str] = {
     # Brand Image Monitor scopes (isolated under brand_monitor.*)
     "brand_monitor.read": "read industries, secondary-data snapshots, and scheduler config",
     "brand_monitor.write": "manage industries, trigger refresh, push external snapshots, and live-edit brand notes",
+    # Coursework & Legacy Submissions scopes (isolated under coursework.*)
+    "coursework.read": "read all coursework and legacy course submissions, grading packs, and CSV exports",
+    "coursework.grade": "record single or batch grades and feedback for coursework and legacy course submissions",
+    "coursework.write": "create or update coursework courses and submission settings",
 }
 WILDCARD = "cms.*"
 DORM_WILDCARD = "dorm.*"
 BRAND_MONITOR_WILDCARD = "brand_monitor.*"
+COURSEWORK_WILDCARD = "coursework.*"
 # Each wildcard covers only its own prefix (neither grants platform/research/admin).
 WILDCARD_COVERS_PREFIX = "cms."
 WILDCARDS: Dict[str, str] = {
     WILDCARD: WILDCARD_COVERS_PREFIX,
     DORM_WILDCARD: "dorm.",
     BRAND_MONITOR_WILDCARD: "brand_monitor.",
+    COURSEWORK_WILDCARD: "coursework.",
 }
 
 # Checked before anything else. These stay out of reach of every key, however
@@ -125,6 +131,17 @@ SCOPE_RULES: Sequence[Tuple[str, Set[str], re.Pattern]] = (
      re.compile(r"^/api/brand-monitor(/.*)?$")),
     ("brand_monitor.read", {"GET", "HEAD"},
      re.compile(r"^/api/brand-monitor(/.*)?$")),
+    # Coursework & Legacy Submissions (mutating rules before read catch-alls)
+    ("coursework.grade", {"PATCH", "POST"},
+     re.compile(r"^/api/coursework/(submissions/[^/]+/grade|courses/[^/]+/grades/batch|legacy/[^/]+/grades/batch)/?$")),
+    ("coursework.write", {"POST"},
+     re.compile(r"^/api/coursework/courses/[^/]+/peer-assign/?$")),
+    ("coursework.write", {"POST", "PUT", "PATCH", "DELETE"},
+     re.compile(r"^/api/coursework/courses(/[^/]+)?/?$")),
+    ("coursework.read", {"GET", "HEAD"},
+     re.compile(r"^/api/coursework(/.*)?$")),
+    ("coursework.read", {"GET", "HEAD"},
+     re.compile(r"^/api/courses(/.*)?$")),
     # Layoff Career-Transition Portal (managed under cms.* keys)
     ("cms.settings.write", {"PUT", "PATCH", "DELETE"},
      re.compile(r"^/api/layoff-portal(/.*)?$")),

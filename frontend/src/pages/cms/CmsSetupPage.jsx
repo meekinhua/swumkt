@@ -16,10 +16,23 @@ const SCOPE_NOTE = {
   'cms.media.write': 'อัปโหลด/แก้รูป',
   'cms.faculty.write': 'แก้โปรไฟล์อาจารย์และผลงาน',
   'cms.revisions.restore': 'ย้อนคืนฉบับก่อนหน้า',
+  'platform.settings': 'ตั้งค่า System LLM',
+  'research.read': 'อ่านงานวิจัย Conjoint / Brand Equity',
+  'research.ai': 'นำเข้าผลวิเคราะห์งานวิจัยจาก AI ภายนอก',
+  'dorm.read': 'อ่านข้อมูลระบบหอพัก',
+  'dorm.sync': 'ซิงก์สถานะห้องพัก/อาคารหอพัก',
+  'dorm.propose': 'ส่งข้อเสนอแนะหอพักให้แอดมินตรวจ',
+  'dorm.actions.undo': 'ย้อนคืนคำสั่งหอพัก',
+  'brand_monitor.read': 'อ่านข้อมูล Brand Image Monitor',
+  'brand_monitor.write': 'อัปเดตและรีเฟรช Brand Image Monitor',
+  'coursework.read': 'ดึงรายการงานส่งและ Grading Pack ทุกวิชา',
+  'coursework.grade': 'บันทึกคะแนนและคำแนะนำตรวจงาน',
+  'coursework.write': 'สร้าง/แก้ไขรายวิชาและวันปิดรับ',
 };
 
 // The server's wildcard is 'cms.*', not '*' — sending the wrong one is a 400.
 const WILDCARD = 'cms.*';
+const COURSEWORK_WILDCARD = 'coursework.*';
 
 const CmsSetupPage = () => {
   const [seedResult, setSeedResult] = useState(null);
@@ -81,10 +94,21 @@ const CmsSetupPage = () => {
     catch { toast.error('เพิกถอนไม่สำเร็จ'); }
   };
 
-  const toggleScope = (s) => setScopes((cur) => (
-    s === wildcard ? [wildcard]
-      : cur.includes(s) ? cur.filter((x) => x !== s && x !== wildcard)
-        : [...cur.filter((x) => x !== wildcard), s]));
+  const toggleScope = (s) => {
+    if (s === wildcard) {
+      setScopes([wildcard]);
+      return;
+    }
+    if (s === COURSEWORK_WILDCARD) {
+      setScopes([COURSEWORK_WILDCARD]);
+      if (label === 'sitectl · owner') setLabel('gradectl · ตรวจงาน');
+      return;
+    }
+    setScopes((cur) => {
+      const cleaned = cur.filter((x) => x !== wildcard && x !== COURSEWORK_WILDCARD);
+      return cleaned.includes(s) ? cleaned.filter((x) => x !== s) : [...cleaned, s];
+    });
+  };
 
   const scopeKeys = (Object.keys(allScopes).length ? Object.keys(allScopes) : Object.keys(SCOPE_NOTE))
     .filter((s) => s !== wildcard);
@@ -155,6 +179,11 @@ const CmsSetupPage = () => {
                       aria-pressed={scopes.includes(wildcard)}
                       className={`px-3 py-1.5 text-sm rounded-full border ${scopes.includes(wildcard) ? 'bg-neutral-900 text-white border-neutral-900' : 'border-neutral-300'}`}>
                 ทุกสิทธิ์ของเนื้อหา
+              </button>
+              <button onClick={() => toggleScope(COURSEWORK_WILDCARD)} data-testid="key-preset-coursework"
+                      aria-pressed={scopes.includes(COURSEWORK_WILDCARD)}
+                      className={`px-3 py-1.5 text-sm rounded-full border ${scopes.includes(COURSEWORK_WILDCARD) ? 'bg-neutral-900 text-white border-neutral-900' : 'border-neutral-300'}`}>
+                คีย์ช่วยตรวจงาน (coursework.*)
               </button>
               {scopeKeys.map((s) => (
                 <button key={s} onClick={() => toggleScope(s)} data-testid={`key-scope-${s}`}

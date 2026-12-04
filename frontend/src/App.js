@@ -29,6 +29,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 // Faculty — public, crawlable profiles and the department's publications
 const PeopleIndexPage = lazy(() => import('@/pages/people/PeopleIndexPage'));
 const PeopleProfilePage = lazy(() => import('@/pages/people/PeopleProfilePage'));
+const CourseAssignmentPage = lazy(() => import('@/pages/people/CourseAssignmentPage'));
 const PublicationsPage = lazy(() => import('@/pages/people/PublicationsPage'));
 const ConjointResultsPage = lazy(() => import('@/pages/ConjointResultsPage'));
 const ConjointDesignPage = lazy(() => import('@/pages/ConjointDesignPage'));
@@ -273,6 +274,7 @@ function App() {
             <Route path="/about/swu-marketing" element={<AboutSwuMarketing />} />
             <Route path="/people" element={<PeopleIndexPage />} />
             <Route path="/people/:slug" element={<PeopleProfilePage />} />
+            <Route path="/people/:slug/courses/:courseSlug" element={<CourseAssignmentPage />} />
             <Route path="/publications" element={<PublicationsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/login" element={<LoginPage />} />

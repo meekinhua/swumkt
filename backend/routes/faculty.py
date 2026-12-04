@@ -161,10 +161,18 @@ def get_faculty_routes(db, get_current_user, require_admin, snapshot=None) -> AP
                 {"$group": {"_id": "$faculty_ids", "n": {"$sum": 1}}},
             ])
         }
+        course_counts = {
+            r["_id"]: r["n"]
+            async for r in db.faculty_courses.aggregate([
+                {"$match": {"active": {"$ne": False}}},
+                {"$group": {"_id": "$faculty_slug", "n": {"$sum": 1}}},
+            ])
+        }
         items = []
         for f in rows:
             pf = public_faculty(f)
             pf["paper_count"] = counts.get(f["id"], 0)
+            pf["course_count"] = course_counts.get(f["slug"], 0)
             items.append(pf)
         return {"items": items, "total": len(items)}
 

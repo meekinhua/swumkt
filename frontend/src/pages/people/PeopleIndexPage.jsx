@@ -76,6 +76,11 @@ const PeopleIndexPage = () => {
               <div className="ed-card__meta" style={{ marginTop: 16 }}>
                 <span className="ed-card__cat">{p.rank_en || p.rank_th}</span>
                 {p.paper_count > 0 && <span className="ed-card__time">{p.paper_count} PAPERS</span>}
+                {p.course_count > 0 && (
+                  <span className="ed-card__time" style={{ color: '#C8102E', fontWeight: 700 }}>
+                    ส่งงาน · {p.course_count} วิชา
+                  </span>
+                )}
               </div>
               <h2 className="ed-card__title" style={{ fontSize: 21 }}>{p.display_name_th}</h2>
               <p style={{ margin: '4px 0 10px', fontSize: 14, color: 'var(--ink-3)' }}>
