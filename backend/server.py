@@ -8192,9 +8192,19 @@ async def _unified_showcase_index_cached():
     bm_raw = await db.brand_monitor_industries.find(
         {"active": {"$ne": False}},
         {"_id": 0},
-    ).sort("sort_order", 1).to_list(100)
+    ).sort("sort_order", 1).to_list(200)
     if not bm_raw:
         bm_raw = [dict(ind) for ind in TSA_INDUSTRIES if ind.get("active", True)]
+    else:
+        bm_dedup = {}
+        for ind in bm_raw:
+            sl = (ind.get("slug") or "").strip()
+            if not sl:
+                continue
+            prev = bm_dedup.get(sl)
+            if prev is None or (bool(ind.get("latest_snapshot_id")) and not bool(prev.get("latest_snapshot_id"))):
+                bm_dedup[sl] = ind
+        bm_raw = sorted(bm_dedup.values(), key=lambda x: (int(x.get("sort_order") or 50), str(x.get("slug") or "")))
 
     bm_items = []
     for ind in bm_raw:
@@ -8724,8 +8734,8 @@ async def startup_db_client():
 
     try:
         bm_res = await seed_brand_monitor_industries(db)
-        if bm_res.get("inserted"):
-            logging.info(f"[BRAND-MONITOR] Seeded flagship industries: {bm_res}")
+        if bm_res.get("inserted") or bm_res.get("removed_industries") or bm_res.get("removed_config"):
+            logging.info(f"[BRAND-MONITOR] Seeded/deduped industries: {bm_res}")
         start_brand_monitor_scheduler(db)
     except Exception as e:
         logging.warning(f"[BRAND-MONITOR] Skipped startup seed/scheduler: {e}")

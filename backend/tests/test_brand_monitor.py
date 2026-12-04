@@ -463,3 +463,76 @@ def test_tsa_36_industries_seed_integrity():
         assert len(keys) == len(set(keys)), f"Duplicate keys in {ind['slug']}"
         assert "procoro" not in keys and "highwaycafe" not in keys
 
+
+def test_seed_brand_monitor_deduplicates_and_is_atomic():
+    from dotenv import load_dotenv
+    from motor.motor_asyncio import AsyncIOMotorClient
+    from routes import brand_monitor as BM_ROUTE
+
+    load_dotenv(BACKEND_DIR / ".env")
+    mongo_url = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
+
+    async def _run():
+        client = AsyncIOMotorClient(mongo_url)
+        tdb = client["swumkt_test_bm_dedup"]
+        try:
+            await tdb.brand_monitor_industries.drop()
+            await tdb.brand_monitor_config.drop()
+            # Simulate multi-worker duplicate rows on 'universities' and 'delivery'
+            await tdb.brand_monitor_industries.insert_many([
+                {
+                    "slug": "universities",
+                    "name": "มหาวิทยาลัยไทย (Higher Education)",
+                    "group": "education_public",
+                    "featured": True,
+                    "sort_order": 1,
+                    "active": True,
+                    "brands": [{"key": "swu", "name": "มศว"}],
+                    "latest_snapshot_id": None,
+                    "brand_overrides": {"swu": {"analyst_note": "keep me"}},
+                },
+                {
+                    "slug": "universities",
+                    "name": "มหาวิทยาลัยไทย (Higher Education)",
+                    "group": "education_public",
+                    "featured": True,
+                    "sort_order": 1,
+                    "active": True,
+                    "brands": [{"key": "swu", "name": "มศว"}],
+                    "latest_snapshot_id": "snap-123",
+                    "last_refreshed_at": "2026-12-04T02:53:00Z",
+                    "brand_overrides": {},
+                },
+                {"slug": "delivery", "name": "เดลิเวอรี", "sort_order": 17, "active": True, "brands": [], "latest_snapshot_id": None},
+                {"slug": "delivery", "name": "เดลิเวอรี", "sort_order": 17, "active": True, "brands": [], "latest_snapshot_id": None},
+            ])
+            await tdb.brand_monitor_config.insert_many([
+                {"key": "global", "auto_refresh_enabled": True, "interval_hours": 12, "updated_at": "2026-12-04T01:00:00Z"},
+                {"key": "global", "auto_refresh_enabled": True, "interval_hours": 12, "updated_at": "2026-12-04T02:00:00Z"},
+            ])
+
+            # Concurrent calls must clean existing duplicates + create unique indexes + seed without duplicates
+            res_a, res_b = await asyncio.gather(
+                BM_ROUTE.seed_brand_monitor_industries(tdb),
+                BM_ROUTE.seed_brand_monitor_industries(tdb),
+            )
+            assert (res_a.get("removed_industries", 0) + res_b.get("removed_industries", 0)) >= 2
+
+            rows = await tdb.brand_monitor_industries.find({}, {"_id": 0}).to_list(100)
+            slugs = [r["slug"] for r in rows]
+            assert len(rows) == 36
+            assert len(slugs) == len(set(slugs)) == 36
+
+            univ = next(r for r in rows if r["slug"] == "universities")
+            assert univ["latest_snapshot_id"] == "snap-123"
+            assert (univ.get("brand_overrides") or {}).get("swu", {}).get("analyst_note") == "keep me"
+
+            cfgs = await tdb.brand_monitor_config.find({}, {"_id": 0}).to_list(20)
+            assert len(cfgs) == 1
+        finally:
+            await client.drop_database("swumkt_test_bm_dedup")
+            client.close()
+
+    asyncio.run(_run())
+
+

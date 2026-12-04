@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError, OperationFailure
 
 from lib.brand_monitor_collector import (
     DEFAULT_INDUSTRIES,
@@ -65,18 +66,130 @@ def _actor_label(user: Any) -> str:
 # Seeding & Refresh Helpers
 # ---------------------------------------------------------------------------
 
+def _pick_best_industry_row(docs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Select the canonical industry doc when duplicate slug rows exist."""
+    return max(
+        docs,
+        key=lambda d: (
+            bool(d.get("latest_snapshot_id")),
+            bool(d.get("brand_overrides")),
+            str(d.get("last_refreshed_at") or ""),
+            str(d.get("updated_at") or ""),
+        ),
+    )
+
+
+async def _deduplicate_brand_monitor_collections(db) -> Dict[str, int]:
+    """Remove duplicate slug/key docs left by concurrent multi-worker cold starts."""
+    removed_ind = 0
+    all_inds = await db.brand_monitor_industries.find({}).to_list(500)
+    by_slug: Dict[str, List[Dict[str, Any]]] = {}
+    for d in all_inds:
+        sl = str(d.get("slug") or "").strip()
+        if sl:
+            by_slug.setdefault(sl, []).append(d)
+
+    for sl, docs in by_slug.items():
+        if len(docs) <= 1:
+            continue
+        winner = _pick_best_industry_row(docs)
+        losers = [d for d in docs if d.get("_id") != winner.get("_id")]
+        # Preserve any non-empty brand_overrides from duplicates onto winner
+        merged_overrides = dict(winner.get("brand_overrides") or {})
+        changed_overrides = False
+        for d in losers:
+            for bk, bv in (d.get("brand_overrides") or {}).items():
+                if bk not in merged_overrides and bv:
+                    merged_overrides[bk] = bv
+                    changed_overrides = True
+        if changed_overrides and winner.get("_id") is not None:
+            await db.brand_monitor_industries.update_one(
+                {"_id": winner["_id"]},
+                {"$set": {"brand_overrides": merged_overrides}},
+            )
+        loser_ids = [d["_id"] for d in losers if d.get("_id") is not None]
+        if loser_ids:
+            res = await db.brand_monitor_industries.delete_many({"_id": {"$in": loser_ids}})
+            removed_ind += int(getattr(res, "deleted_count", len(loser_ids)) or 0)
+
+    removed_cfg = 0
+    all_cfgs = await db.brand_monitor_config.find({}).to_list(100)
+    cfgs_by_key: Dict[str, List[Dict[str, Any]]] = {}
+    for c in all_cfgs:
+        k = str(c.get("key") or "").strip()
+        if k:
+            cfgs_by_key.setdefault(k, []).append(c)
+    for k, docs in cfgs_by_key.items():
+        if len(docs) <= 1:
+            continue
+        winner = max(
+            docs,
+            key=lambda c: (str(c.get("last_auto_run_at") or ""), str(c.get("updated_at") or "")),
+        )
+        loser_ids = [c["_id"] for c in docs if c.get("_id") is not None and c.get("_id") != winner.get("_id")]
+        if loser_ids:
+            res = await db.brand_monitor_config.delete_many({"_id": {"$in": loser_ids}})
+            removed_cfg += int(getattr(res, "deleted_count", len(loser_ids)) or 0)
+
+    if removed_ind or removed_cfg:
+        log.warning(
+            "[BRAND-MONITOR] Deduplicated industries=%d config=%d duplicate rows",
+            removed_ind,
+            removed_cfg,
+        )
+    return {"removed_industries": removed_ind, "removed_config": removed_cfg}
+
+
+async def _ensure_brand_monitor_indexes(db) -> None:
+    for coll, keys, kw in (
+        (db.brand_monitor_industries, "slug", {"unique": True}),
+        (db.brand_monitor_config, "key", {"unique": True}),
+        (db.brand_monitor_snapshots, [("industry_slug", 1), ("collected_at", -1)], {}),
+    ):
+        try:
+            await coll.create_index(keys, **kw)
+        except (OperationFailure, DuplicateKeyError) as e:
+            log.warning("[BRAND-MONITOR] index note (%s): %s", keys, e)
+
+
 async def seed_brand_monitor_industries(db) -> Dict[str, int]:
-    """Idempotently insert missing TSA + flagship industries and backfill group metadata."""
+    """Atomically deduplicate, enforce unique slug index, and insert missing TSA industries."""
+    dedup = await _deduplicate_brand_monitor_collections(db)
+    await _ensure_brand_monitor_indexes(db)
+
     inserted = 0
     skipped = 0
     now = _now_iso()
     for item in TSA_INDUSTRIES:
+        doc = {
+            **copy.deepcopy(item),
+            "brand_overrides": {},
+            "last_refreshed_at": None,
+            "latest_snapshot_id": None,
+            "created_at": now,
+            "updated_at": now,
+        }
+        upserted_new = False
+        try:
+            res = await db.brand_monitor_industries.update_one(
+                {"slug": item["slug"]},
+                {"$setOnInsert": doc},
+                upsert=True,
+            )
+            upserted_new = getattr(res, "upserted_id", None) is not None
+        except DuplicateKeyError:
+            upserted_new = False
+
+        if upserted_new:
+            inserted += 1
+            continue
+
+        skipped += 1
         existing = await db.brand_monitor_industries.find_one(
             {"slug": item["slug"]},
             {"_id": 0, "slug": 1, "group": 1, "featured": 1, "reference_source": 1},
         )
         if existing:
-            skipped += 1
             patch = {}
             if not existing.get("group") and item.get("group"):
                 patch["group"] = item["group"]
@@ -86,29 +199,24 @@ async def seed_brand_monitor_industries(db) -> Dict[str, int]:
                 patch["reference_source"] = item["reference_source"]
             if patch:
                 await db.brand_monitor_industries.update_one({"slug": item["slug"]}, {"$set": patch})
-            continue
-        doc = {
-            **copy.deepcopy(item),
-            "brand_overrides": {},
-            "last_refreshed_at": None,
-            "latest_snapshot_id": None,
-            "created_at": now,
-            "updated_at": now,
-        }
-        await db.brand_monitor_industries.insert_one(doc)
-        inserted += 1
 
-    cfg = await db.brand_monitor_config.find_one({"key": "global"}, {"_id": 0, "key": 1})
-    if not cfg:
-        await db.brand_monitor_config.insert_one({
-            "key": "global",
-            "auto_refresh_enabled": True,
-            "interval_hours": 12,
-            "last_auto_run_at": None,
-            "last_error": None,
-            "updated_at": now,
-        })
-    return {"inserted": inserted, "skipped": skipped}
+    cfg_doc = {
+        "key": "global",
+        "auto_refresh_enabled": True,
+        "interval_hours": 12,
+        "last_auto_run_at": None,
+        "last_error": None,
+        "updated_at": now,
+    }
+    try:
+        await db.brand_monitor_config.update_one(
+            {"key": "global"},
+            {"$setOnInsert": cfg_doc},
+            upsert=True,
+        )
+    except DuplicateKeyError:
+        pass
+    return {"inserted": inserted, "skipped": skipped, **dedup}
 
 
 async def _trim_snapshots(db, industry_slug: str, keep: int = 90) -> None:
@@ -320,7 +428,17 @@ def get_brand_monitor_routes(db, get_current_user, get_current_user_optional) ->
     @router.get("/industries")
     async def list_industries(include_inactive: bool = False):
         q = {} if include_inactive else {"active": {"$ne": False}}
-        rows = await db.brand_monitor_industries.find(q, {"_id": 0}).sort("sort_order", 1).to_list(100)
+        raw_rows = await db.brand_monitor_industries.find(q, {"_id": 0}).sort("sort_order", 1).to_list(200)
+        # Defensive deduplication by slug (prefer populated snapshot)
+        dedup_map: Dict[str, Dict[str, Any]] = {}
+        for r in raw_rows:
+            sl = str(r.get("slug") or "").strip()
+            if not sl:
+                continue
+            prev = dedup_map.get(sl)
+            if prev is None or _pick_best_industry_row([prev, r]) is r:
+                dedup_map[sl] = r
+        rows = sorted(dedup_map.values(), key=lambda x: (int(x.get("sort_order") or 50), str(x.get("slug") or "")))
         snap_ids = [r["latest_snapshot_id"] for r in rows if r.get("latest_snapshot_id")]
         snaps_by_id: Dict[str, Dict[str, Any]] = {}
         if snap_ids:
