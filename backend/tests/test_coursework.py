@@ -714,3 +714,112 @@ def test_market_research_full_submission_yamane_csv_and_gradectl():
             mdb.coursework_submissions.delete_many({"id": sub_id})
         mdb.users.delete_many({"email": email})
         mc.close()
+
+
+def test_graphic_stills_image_upload_metrics_csv_and_gradectl():
+    """Verify Graphic S1-S5 image upload + CLIP YouTube metrics, URL extraction, gradectl markdown & CSV export."""
+    import sys
+    from pathlib import Path
+    from dotenv import load_dotenv
+    from pymongo import MongoClient
+
+    backend_dir = str(Path(__file__).resolve().parents[1])
+    if backend_dir not in sys.path:
+        sys.path.insert(0, backend_dir)
+    from scripts import gradectl  # noqa: E402
+
+    load_dotenv(".env")
+    mc = MongoClient(os.environ.get("MONGO_URL", "mongodb://localhost:27017"))
+    mdb = mc[os.environ.get("DB_NAME", "swumkt_dev")]
+
+    stu_hdr, email = _register("นิสิต กราฟิกรูปภาพ")
+    admin_hdr = _login(*ADMIN)
+    sub_id = None
+    img_id = None
+    try:
+        tiny_png_b64 = (
+            "data:image/png;base64,"
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="
+        )
+        r_img = requests.post(
+            f"{BASE}/coursework/images",
+            json={"data_url": tiny_png_b64},
+            headers=stu_hdr,
+            timeout=15,
+        )
+        assert r_img.status_code == 200, r_img.text
+        img_id = r_img.json()["id"]
+        img_url = r_img.json()["url"]
+
+        gf_payload = {
+            "members": [
+                {"student_id": "6810990501", "name": "นิสิต กราฟิกรูปภาพ", "role": "S1-S5 + Motion"},
+            ],
+            "brand_type": "A",
+            "brand_name": "น้ำผึ้งป่าชุมชน",
+            "goal_from": "ของฝากตลาดนัดดูธรรมดา",
+            "goal_to": "ของขวัญสุขภาพระดับพรีเมียม",
+            "works": [
+                {
+                    "code": c,
+                    "title": f"Work {c}",
+                    "media_type": "image",
+                    "images": [{"url": img_url, "caption": f"Cap {c}"}],
+                    "description": f"อธิบายแนวคิด {c}",
+                }
+                for c in ("S1", "S2", "S3", "S4", "S5")
+            ] + [
+                {
+                    "code": "CLIP",
+                    "title": "คลิป Motion Graphic",
+                    "media_type": "youtube",
+                    "youtube_url": "https://youtu.be/dQw4w9WgXcQ",
+                    "description": "ตัดลงบีต 4 จุด",
+                }
+            ],
+            "clip_credits": "ต้นแบบ: 2 คลิป | เพลง: Suno 120 BPM | AI: HyperFrames",
+        }
+
+        r_sub = requests.put(
+            f"{BASE}/coursework/courses/graphic-for-marketing-69-1/my-submission",
+            json={"action": "submit", "student_id": "6810990501", "student_name": "นิสิต กราฟิกรูปภาพ", "section": "B02", "payload": gf_payload},
+            headers=stu_hdr,
+            timeout=15,
+        )
+        assert r_sub.status_code == 200, r_sub.text
+        sub = r_sub.json()["submission"]
+        sub_id = sub["id"]
+        assert sub["metrics"]["stills_done"] == 5
+        assert sub["metrics"]["has_clip"] is True
+        assert sub["metrics"]["urls_done"] == 6
+        assert sub["metrics"]["total_images"] == 5
+        assert sub["metrics"]["completeness_pct"] == 100
+
+        r_pack = requests.get(
+            f"{BASE}/coursework/courses/graphic-for-marketing-69-1/grading-pack?submission_id={sub_id}",
+            headers=admin_hdr,
+            timeout=15,
+        )
+        assert r_pack.status_code == 200, r_pack.text
+        pack = r_pack.json()
+        assert any(u["url"] == img_url for u in pack["submissions"][0]["urls"])
+        md = gradectl._render_coursework_markdown(pack)
+        assert img_url in md
+        assert "https://youtu.be/dQw4w9WgXcQ" in md
+        assert "Cap S1" in md
+
+        r_csv = requests.get(
+            f"{BASE}/coursework/courses/graphic-for-marketing-69-1/export.csv",
+            headers=admin_hdr,
+            timeout=15,
+        )
+        assert r_csv.status_code == 200
+        assert img_url in r_csv.text
+        assert "น้ำผึ้งป่าชุมชน" in r_csv.text
+    finally:
+        if img_id:
+            mdb.coursework_images.delete_many({"id": img_id})
+        if sub_id:
+            mdb.coursework_submissions.delete_many({"id": sub_id})
+        mdb.users.delete_many({"email": email})
+        mc.close()

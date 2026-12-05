@@ -207,22 +207,43 @@ def compute_submission_metrics(course: Dict[str, Any], payload: Dict[str, Any]) 
         has_goal = bool(str(p.get("goal_from") or "").strip() and str(p.get("goal_to") or "").strip())
         has_clip_credits = bool(str(p.get("clip_credits") or "").strip())
 
+        def _work_images(w: Dict[str, Any]) -> List[str]:
+            imgs = w.get("images") if isinstance(w.get("images"), list) else []
+            return [
+                str(im.get("url") or "").strip()
+                for im in imgs
+                if isinstance(im, dict) and str(im.get("url") or "").strip()
+            ]
+
         works_raw = p.get("works") if isinstance(p.get("works"), list) else []
         works = [w for w in works_raw if isinstance(w, dict)]
-        core_codes = ("S1", "S2", "S3", "S4", "S5", "CLIP")
+        still_codes = ("S1", "S2", "S3", "S4", "S5")
+        core_codes = (*still_codes, "CLIP")
+        total_images = sum(len(_work_images(w)) for w in works)
         if works:
             by_code = {str(w.get("code") or "").strip(): w for w in works}
-            urls_done = sum(1 for c in core_codes if _is_http_url((by_code.get(c) or {}).get("youtube_url")))
+            missing_stills = [
+                c for c in still_codes
+                if not (
+                    _work_images(by_code.get(c) or {})
+                    or _is_http_url((by_code.get(c) or {}).get("youtube_url"))
+                    or _is_http_url((by_code.get(c) or {}).get("image_url"))
+                )
+            ]
+            stills_done = len(still_codes) - len(missing_stills)
+            has_clip = _is_http_url((by_code.get("CLIP") or {}).get("youtube_url"))
+            urls_done = stills_done + (1 if has_clip else 0)
             descs_done = sum(1 for c in core_codes if bool(str((by_code.get(c) or {}).get("description") or "").strip()))
-            missing_urls = [c for c in core_codes if not _is_http_url((by_code.get(c) or {}).get("youtube_url"))]
             missing_descs = [c for c in core_codes if not str((by_code.get(c) or {}).get("description") or "").strip()]
         else:
             # Backward-compatible metrics for legacy payloads
             has_stills_url = _is_http_url(p.get("stills_url"))
             has_yt = bool(re.search(r"(youtube\.com|youtu\.be)", str(p.get("youtube_url") or ""), re.I))
-            urls_done = (5 if has_stills_url else 0) + (1 if has_yt else 0)
+            stills_done = 5 if has_stills_url else 0
+            has_clip = has_yt
+            urls_done = stills_done + (1 if has_clip else 0)
             descs_done = 6 if str(p.get("stills_captions") or "").strip() else 0
-            missing_urls = [] if urls_done == 6 else ["S1–S5 / CLIP"]
+            missing_stills = [] if stills_done == 5 else list(still_codes)
             missing_descs = [] if descs_done == 6 else ["คำบรรยาย S1–S5"]
 
         missing: List[str] = []
@@ -230,14 +251,16 @@ def compute_submission_metrics(course: Dict[str, Any], payload: Dict[str, Any]) 
             missing.append("ชื่อแบรนด์")
         if not has_goal:
             missing.append('ประโยคเป้าหมาย "จาก ___ ไป ___"')
-        if missing_urls:
-            missing.append(f"ลิงก์ YouTube ({', '.join(missing_urls)})")
+        if missing_stills:
+            missing.append(f"อัปโหลดรูปภาพ ({', '.join(missing_stills)})")
+        if not has_clip:
+            missing.append("ลิงก์ YouTube คลิป Motion Graphic (CLIP)")
         if missing_descs:
             missing.append(f"คำบรรยาย ({', '.join(missing_descs)})")
         if not has_clip_credits:
             missing.append("เครดิตรวม (ต้นแบบ 2 คลิป · เพลง · AI)")
 
-        checks = [has_brand, has_goal, urls_done >= 6, descs_done >= 6, has_clip_credits]
+        checks = [has_brand, has_goal, stills_done >= 5, has_clip, descs_done >= 6, has_clip_credits]
         pct = round((sum(1 for c in checks if c) / len(checks)) * 100)
         return {
             "template_type": "graphic_rebrand",
@@ -245,6 +268,9 @@ def compute_submission_metrics(course: Dict[str, Any], payload: Dict[str, Any]) 
             "has_brand": has_brand,
             "has_goal": has_goal,
             "works_total": max(6, len(works)),
+            "stills_done": stills_done,
+            "has_clip": has_clip,
+            "total_images": total_images,
             "urls_done": urls_done,
             "descs_done": descs_done,
             "has_clip_credits": has_clip_credits,
@@ -609,7 +635,7 @@ SEED_COURSES: List[Dict[str, Any]] = [
         "course_code": "Graphic for Marketing",
         "semester": "1/2569",
         "title": 'Term Work: "พาแบรนด์ย้ายภาพจำ" (Brand Re-Perception Kit)',
-        "subtitle": "ส่งรายชิ้นด้วยลิงก์ YouTube (S1–S5 + คลิป Motion Graphic) พร้อมคำบรรยายแยกแต่ละชิ้น และรายชื่อผู้ส่ง/สมาชิกกลุ่ม",
+        "subtitle": "อัปโหลดรูปภาพนิ่ง 5 ชิ้น (S1–S5) + ส่งคลิป Motion Graphic (CLIP) ด้วยลิงก์ YouTube พร้อมคำบรรยายแยกแต่ละชิ้น และรายชื่อผู้ส่ง/สมาชิกกลุ่ม",
         "template_type": "graphic_rebrand",
         "submission_mode": "individual",
         "max_group_size": 1,
@@ -636,7 +662,7 @@ SEED_COURSES: List[Dict[str, Any]] = [
         "rules": [
             "งานเดี่ยว 1 ชิ้นต่อเทอม (100 คะแนน) ส่งภายในพุธ 30 ธ.ค. 2569 เวลา 23:59",
             "กำหนดเป้าหมายเป็นประโยคเดียว: \"จาก ___ ไป ___\" ทุกชิ้นงานจะถูกตรวจด้วยประโยคนี้",
-            "ไฟล์ภาพนิ่ง S1–S5 ให้รวมเป็น PDF หรือโฟลเดอร์ Google Drive แล้วเปิดสิทธิ์ 'ทุกคนที่มีลิงก์ดูได้' (Public / Anyone with the link) ก่อนนำลิงก์มาส่ง",
+            "ภาพนิ่ง S1–S5 ให้อัปโหลดรูปภาพแนบทีละข้อโดยตรงในระบบ (แนบได้หลายรูปต่อข้อ หรือกด Ctrl+V วางภาพได้) · ส่วนคลิป Motion Graphic (CLIP) ให้ส่งเป็นลิงก์ YouTube Public/Unlisted",
             "ต้องใช้ AI ในการผลิต (เช่น Antigravity / Claude Code / Codex + Remotion / HyperFrames / JS) และระบุในเครดิต",
             "คลิป Motion Graphic: ทรานซิชันลงบีต ≥ 4 จุด · SFX ≥ 3 จุด · ห้ามเป็นสไลด์โชว์ · แกะเทคนิคจากต้นแบบ ≥ 2 คลิป",
             "ลิขสิทธิ์เสียง/ภาพ: เพลงต้องทำเอง (Suno / Flow Music) หรือ open license เท่านั้น · ห้ามใช้หน้าคนจริงที่ไม่ได้รับอนุญาต",
@@ -863,8 +889,9 @@ async def seed_faculty_courses(db) -> Dict[str, Any]:
         )
         if res.upserted_id is not None:
             inserted += 1
-    # Non-destructive sync: update graphic subtitle only if still on an earlier default
+    # Non-destructive sync: update graphic subtitle & rules if still on an earlier default
     old_graphic_subtitles = [
+        "ส่งรายชิ้นด้วยลิงก์ YouTube (S1–S5 + คลิป Motion Graphic) พร้อมคำบรรยายแยกแต่ละชิ้น และรายชื่อผู้ส่ง/สมาชิกกลุ่ม",
         "งานเดี่ยว 100 คะแนน · ส่งเป็นสื่อเท่านั้น (ภาพนิ่ง 5 ชิ้น S1–S5 + คลิป Motion Graphic 15–30 วิ + คำประกอบสั้นๆ) ไม่ต้องทำรายงาน",
         "ส่งไฟล์งานหลัก + 5 สถานการณ์ + คลิป 1–3 นาที",
     ]
@@ -876,6 +903,7 @@ async def seed_faculty_courses(db) -> Dict[str, Any]:
         {
             "$set": {
                 "subtitle": SEED_COURSES[0]["subtitle"],
+                "rules": SEED_COURSES[0]["rules"],
                 "updated_at": now_s,
             }
         },
@@ -1030,10 +1058,15 @@ def _extract_submission_urls(course: Dict[str, Any], payload: Dict[str, Any]) ->
     for w in works:
         if not isinstance(w, dict):
             continue
+        code_lbl = f"{w.get('code') or ''} {w.get('title') or ''}".strip() or "ชิ้นงาน"
+        for idx, im in enumerate(w.get("images") or [], 1):
+            if isinstance(im, dict) and str(im.get("url") or "").strip():
+                cap = str(im.get("caption") or "").strip()
+                lbl = f"{code_lbl} · รูป #{idx}" + (f" ({cap})" if cap else "")
+                urls.append({"label": lbl, "url": str(im["url"]).strip()})
         u = str(w.get("youtube_url") or w.get("url") or "").strip()
         if u:
-            label = f"{w.get('code') or ''} {w.get('title') or ''}".strip() or "ชิ้นงาน"
-            urls.append({"label": label, "url": u})
+            urls.append({"label": code_lbl, "url": u})
     # Digital Marketing 8-week URLs (SEO, Channel, Week 1-8 evidence, Peer Audit)
     seo = p.get("seo") if isinstance(p.get("seo"), dict) else {}
     project = p.get("project") if isinstance(p.get("project"), dict) else {}
@@ -2000,9 +2033,18 @@ def get_coursework_routes(db, get_current_user, get_current_user_optional) -> AP
                 work_vals = []
                 for c in core_codes:
                     w = by_code.get(c) or {}
-                    work_vals.extend([w.get("youtube_url", ""), w.get("description", "")])
+                    img_urls = [
+                        str(im.get("url") or "").strip()
+                        for im in (w.get("images") or [])
+                        if isinstance(im, dict) and str(im.get("url") or "").strip()
+                    ]
+                    yt_u = str(w.get("youtube_url") or "").strip()
+                    joined = ", ".join([*img_urls, *([yt_u] if yt_u else [])])
+                    work_vals.extend([joined, w.get("description", "")])
                 extras = " | ".join(
-                    f"{w.get('code', '')} {w.get('title', '')}: {w.get('youtube_url', '')} — {w.get('description', '')}"
+                    f"{w.get('code', '')} {w.get('title', '')}: "
+                    f"{', '.join([*[str(im.get('url') or '').strip() for im in (w.get('images') or []) if isinstance(im, dict) and str(im.get('url') or '').strip()], *([str(w.get('youtube_url') or '').strip()] if w.get('youtube_url') else [])])}"
+                    f" — {w.get('description', '')}"
                     for w in works if str(w.get("code") or "") not in core_codes
                 )
                 sc = s.get("scores") or {}

@@ -175,6 +175,7 @@ export default function InstructorGradingPanel({ course, token, onCourseUpdated 
           <div style={{ display: 'grid', gap: 12 }}>
             {works.map((w, idx) => {
               const yt = extractYoutubeId(w.youtube_url);
+              const imgs = Array.isArray(w.images) ? w.images.filter((im) => im?.url) : [];
               return (
                 <div key={`${w.code}-${idx}`} className="cw-panel" style={{ marginBottom: 0, display: 'grid', gap: 10 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -182,12 +183,39 @@ export default function InstructorGradingPanel({ course, token, onCourseUpdated 
                       <span className="cw-pill cw-pill--dark">{w.code}</span>
                       <strong>{w.title}</strong>
                     </div>
-                    {isValidHttpUrl(w.youtube_url) ? (
-                      <a href={w.youtube_url} target="_blank" rel="noopener noreferrer" className="cw-btn cw-btn--quiet cw-btn--sm">
-                        <ExternalLink size={14} /> เปิดใน YouTube
-                      </a>
-                    ) : <span className="cw-pill cw-pill--neutral">ไม่มีลิงก์</span>}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {imgs.length > 0 && (
+                        <span className="cw-pill cw-pill--green">รูปภาพ {imgs.length} รูป</span>
+                      )}
+                      {isValidHttpUrl(w.youtube_url) ? (
+                        <a href={w.youtube_url} target="_blank" rel="noopener noreferrer" className="cw-btn cw-btn--quiet cw-btn--sm">
+                          <ExternalLink size={14} /> เปิดใน YouTube
+                        </a>
+                      ) : imgs.length === 0 ? <span className="cw-pill cw-pill--neutral">ไม่มีไฟล์/ลิงก์</span> : null}
+                    </div>
                   </div>
+
+                  {imgs.length > 0 && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 10 }}>
+                      {imgs.map((im, iIdx) => {
+                        const resolved = resolveCourseworkMediaUrl(im.url);
+                        const isImg = resolved.includes('/api/coursework/images/') || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(resolved);
+                        return (
+                          <a key={`${im.url}-${iIdx}`} href={resolved} target="_blank" rel="noopener noreferrer"
+                             style={{ display: 'grid', gap: 4, textDecoration: 'none', color: 'inherit' }}>
+                            {isImg ? (
+                              <img src={resolved} alt={im.caption || `${w.code} #${iIdx + 1}`} className="cw-thumb" />
+                            ) : (
+                              <div className="cw-thumb" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+                                <ExternalLink size={14} style={{ marginRight: 4 }} /> เปิดดูรูป #{iIdx + 1}
+                              </div>
+                            )}
+                            {im.caption && <span className="cw-hint" style={{ fontSize: 11.5 }}>{im.caption}</span>}
+                          </a>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   {yt && (
                     <div className="cw-yt-wrap" style={{ maxWidth: 520, marginTop: 0 }}>
@@ -544,6 +572,13 @@ export default function InstructorGradingPanel({ course, token, onCourseUpdated 
                     </td>
                     <td style={{ maxWidth: 260 }}>
                       <div>{summaryTitle}</div>
+                      {course.template_type === 'graphic_rebrand' && sub.metrics?.stills_done != null && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                          <span className="cw-pill cw-pill--neutral" style={{ fontSize: 11 }}>
+                            ภาพนิ่ง {sub.metrics.stills_done}/5 · คลิป {sub.metrics.has_clip ? '✓' : '—'}
+                          </span>
+                        </div>
+                      )}
                       {course.template_type === 'digital_marketing_8w' && (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
                           <span className="cw-pill cw-pill--neutral" style={{ fontSize: 11 }}>

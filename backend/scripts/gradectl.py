@@ -231,7 +231,18 @@ def _render_coursework_markdown(pack: Dict[str, Any], local_image_map: Optional[
                 lines.append("")
                 for w in works:
                     lines.append(f"#### {w.get('code', '')} · {w.get('title', '')}")
-                    lines.append(f"- URL: {w.get('youtube_url') or '_(ไม่มีลิงก์)_'}")
+                    imgs = [im for im in (w.get("images") or []) if isinstance(im, dict) and str(im.get("url") or "").strip()]
+                    if imgs:
+                        lines.append("- รูปภาพ:")
+                        for i_im, im in enumerate(imgs, 1):
+                            raw_u = str(im.get("url") or "").strip()
+                            shown = local_image_map.get(raw_u) or raw_u
+                            cap = str(im.get("caption") or "").strip()
+                            lines.append(f"  - รูป #{i_im}: `{shown}`" + (f" — {cap}" if cap else ""))
+                    if w.get("youtube_url") or w.get("code") == "CLIP":
+                        lines.append(f"- YouTube URL: {w.get('youtube_url') or '_(ไม่มีลิงก์)_'}")
+                    elif not imgs:
+                        lines.append("- รูปภาพ: _(ยังไม่อัปโหลดรูป)_")
                     lines.append(f"- คำบรรยาย: {w.get('description') or '_(ไม่มีคำบรรยาย)_'}")
             if p.get("clip_credits"):
                 lines.append(f"\n- **Credits:** {p.get('clip_credits')}")
@@ -570,6 +581,11 @@ def _download_pack_images(api: Api, pack: Dict[str, Any], target_dir: Path) -> D
     found_urls: List[str] = []
     for s in pack.get("submissions") or []:
         p = s.get("payload") or {}
+        for wk in (p.get("works") or []):
+            if isinstance(wk, dict):
+                for im in (wk.get("images") or []):
+                    if isinstance(im, dict) and str(im.get("url") or "").strip():
+                        found_urls.append(str(im["url"]).strip())
         for w in (p.get("weeks") or []):
             if isinstance(w, dict):
                 for im in (w.get("metric_images") or []):
