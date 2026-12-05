@@ -224,3 +224,40 @@ def test_thirty_completions_balanced_and_exports_complete():
         assert again["already_completed"] is True and again["session_id"] == sid2
     finally:
         mdb.study3_sessions.delete_many({"src": src})
+
+
+def test_burst_of_partial_sessions_is_spread_across_versions():
+    """Spec §3 (6 Dec 2026): sessions assigned in the last 60 min that are still partial count
+    toward their version, so people who open the link in the same burst do not all get one version."""
+    from datetime import datetime, timedelta, timezone
+    from dotenv import load_dotenv
+    from pymongo import MongoClient
+    load_dotenv(".env")
+    mdb = MongoClient(os.environ.get("MONGO_URL", "mongodb://localhost:27017"))[os.environ.get("DB_NAME", "swumkt_dev")]
+    src = f"pytest-s3-{uuid.uuid4().hex[:6]}"
+
+    def load():
+        cutoff = (datetime.now(timezone.utc) - timedelta(minutes=60)).isoformat(timespec="microseconds")
+        return {v: mdb.study3_sessions.count_documents({"version": v, "is_test": {"$ne": True}, "$or": [
+            {"status": "completed"}, {"status": "partial", "assigned_at": {"$gte": cutoff}}]}) for v in "ABC"}
+
+    try:
+        start_load = load()
+        got = []
+        for _ in range(6):
+            before = load()
+            sid = requests.post(f"{BASE}/study3/sessions/start", json={"device_token": uuid.uuid4().hex, "src": src}, timeout=15).json()["session_id"]
+            requests.post(f"{BASE}/study3/sessions/{sid}/page", json={"page_id": "p0_consent", "answers": {"C1": 1}}, timeout=15)
+            requests.post(f"{BASE}/study3/sessions/{sid}/page", json={"page_id": "p1_screen", "answers": {"S1": 1, "S2": 1, "S3": 1, "S4": 1}}, timeout=15)
+            doc = mdb.study3_sessions.find_one({"session_id": sid})
+            assert doc["status"] == "partial" and doc.get("assigned_at")
+            assert before[doc["version"]] == min(before.values()), (before, doc["version"])
+            got.append(doc["version"])
+        assert len(set(got)) >= 2, got  # a burst never all lands on one version
+
+        # a partial assigned more than 60 minutes ago no longer counts
+        old = (datetime.now(timezone.utc) - timedelta(minutes=61)).isoformat(timespec="microseconds")
+        mdb.study3_sessions.update_many({"src": src}, {"$set": {"assigned_at": old}})
+        assert load() == start_load  # all 6 of ours dropped out of the count
+    finally:
+        mdb.study3_sessions.delete_many({"src": src})

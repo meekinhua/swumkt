@@ -12,7 +12,7 @@ import os
 import random
 import statistics
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -32,6 +32,7 @@ CODEBOOK_VARS: List[str] = [r["variable"] for r in CODEBOOK_ROWS]
 CODEBOOK: Dict[str, Dict[str, str]] = {r["variable"]: r for r in CODEBOOK_ROWS}
 
 VERSIONS = ["A", "B", "C"]
+ASSIGN_WINDOW_MIN = 60  # spec §3: recent partial sessions count toward a version for 60 minutes
 ATTRS = [a["key"] for a in INSTRUMENT["scenario"]["attributes"]]
 VERSION_PROFILES: Dict[str, Dict[int, Dict[str, int]]] = {
     v: {p["profile"]: p["levels"] for p in INSTRUMENT["scenario"]["versions"][v]} for v in VERSIONS
@@ -145,6 +146,7 @@ async def ensure_study3_indexes(db) -> None:
     await c.create_index("session_id", unique=True)
     await c.create_index("status")
     await c.create_index("version")
+    await c.create_index([("version", 1), ("status", 1), ("assigned_at", 1)])
     await c.create_index("is_test")
     await c.create_index("device_token")
 
@@ -337,14 +339,25 @@ def get_study3_routes(db, get_current_user_optional) -> APIRouter:
                 next_page = "ended_screened_out"
             elif not version:
                 async with _assign_lock:
+                    # spec §3 (changed 6 Dec 2026): count completed sessions plus sessions assigned
+                    # in the last 60 minutes that are still partial, so a burst of people opening
+                    # the link at once is spread across versions instead of all getting one.
+                    now = _now()
+                    cutoff = (now - timedelta(minutes=ASSIGN_WINDOW_MIN)).isoformat(timespec="microseconds")
                     counts = {}
                     for v in VERSIONS:
-                        counts[v] = await coll.count_documents(
-                            {"version": v, "status": "completed", "is_test": {"$ne": True}}
-                        )
+                        counts[v] = await coll.count_documents({
+                            "version": v,
+                            "is_test": {"$ne": True},
+                            "$or": [
+                                {"status": "completed"},
+                                {"status": "partial", "assigned_at": {"$gte": cutoff}},
+                            ],
+                        })
                     lo = min(counts.values())
                     version = random.choice([v for v in VERSIONS if counts[v] == lo])
                     upd["version"] = version
+                    upd["assigned_at"] = now.isoformat(timespec="microseconds")
                     upd["profile_order"] = ",".join(str(i) for i in random.sample(range(1, 10), 9))
                     codes = [m["code"] for m in MC_BY_VERSION[version]]
                     random.shuffle(codes)
