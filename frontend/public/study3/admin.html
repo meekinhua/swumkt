@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Study 3 admin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231D4ED8'/%3E%3C/svg%3E">
+<style>
+body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f4f6f9;color:#1f2937;margin:0;padding:16px}
+main{max-width:900px;margin:0 auto}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin:12px 0}
+h1{font-size:22px;margin:0 0 8px}h2{font-size:16px;margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid #e5e7eb;padding:6px 8px;text-align:left}th{background:#f1f5f9}
+button,input{font:inherit;min-height:40px;border-radius:8px;border:1px solid #cbd5e1;padding:6px 12px}
+button{background:#1D4ED8;color:#fff;border:0;cursor:pointer;margin:3px 3px 3px 0}button.ghost{background:#e5e7eb;color:#1f2937}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.err{color:#b91c1c}.muted{color:#6b7280;font-size:13px}
+a{color:#1D4ED8}
+</style>
+</head>
+<body>
+<main>
+<h1>Study 3 survey — admin (JIM-26-0210)</h1>
+<div id="login" class="card">
+ <h2>Owner sign-in</h2>
+ <div class="row"><input id="em" type="text" placeholder="admin e-mail" autocomplete="username"><input id="pw" type="password" placeholder="password" autocomplete="current-password"><button id="go">Sign in</button></div>
+ <div class="muted">Or use the study password: <input id="sp" type="password" placeholder="study admin password" style="min-height:32px"> <button class="ghost" id="gosp">Use</button></div>
+ <div id="lerr" class="err"></div>
+</div>
+<div id="dash" style="display:none">
+ <div class="card"><div class="row"><label><input type="checkbox" id="inctest"> include test sessions</label><button class="ghost" id="refresh">Refresh</button>
+  <label><input type="checkbox" id="closed"> Survey closed</label></div></div>
+ <div class="card"><h2>Counts</h2><div id="counts"></div></div>
+ <div class="card"><h2>By version</h2><div id="byv"></div></div>
+ <div class="card"><h2>By src</h2><div id="bysrc"></div></div>
+ <div class="card"><h2>By nationality (S1)</h2><div id="bynat"></div></div>
+ <div class="card"><h2>Quality</h2><div id="qual"></div></div>
+ <div class="card"><h2>Drop-off by last page</h2><div id="drop"></div></div>
+ <div class="card"><h2>Export (CSV, UTF-8 with BOM)</h2>
+  <button data-x="wide">wide.csv</button><button data-x="long">long.csv</button><button data-x="mc_long">mc_long.csv</button></div>
+ <div class="card"><h2>Read-only previews (test mode)</h2><div id="prev"></div></div>
+ <div class="card"><h2>Seed link generator</h2><div class="row"><input id="seed" type="text" placeholder="src code, e.g. stu01"><button id="mk">Make link</button></div><div id="seedout" class="muted"></div></div>
+</div>
+</main>
+<script>
+(function(){
+var API='/api/study3',hdr={};
+// respondent link: served by the backend, so it works whatever serves the frontend (/study3/ is a static copy)
+var SURVEY='/api/study3/survey';
+function $(i){return document.getElementById(i)}
+function api(p,o){o=o||{};o.headers=Object.assign({},hdr,o.headers||{});return fetch(API+p,o).then(function(r){if(!r.ok)throw r.status;return r})}
+function table(rows,heads){var t='<table><tr>'+heads.map(function(h){return'<th>'+h+'</th>'}).join('')+'</tr>';rows.forEach(function(r){t+='<tr>'+r.map(function(c){return'<td>'+esc(c)+'</td>'}).join('')+'</tr>'});return t+'</table>'}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var ST=['started','declined','screened_out','partial','completed'];
+function groupTable(g){var keys=Object.keys(g);return table(keys.map(function(k){return[k].concat(ST.map(function(s){return g[k][s]||0}))}),['key'].concat(ST))}
+function load(){api('/admin/stats?include_test='+($('inctest').checked?'true':'false')).then(function(r){return r.json()}).then(function(d){
+ $('login').style.display='none';$('dash').style.display='block';$('closed').checked=!!d.is_closed;
+ $('counts').innerHTML=table([[d.total].concat(ST.map(function(s){return d.by_status[s]||0}))],['total'].concat(ST));
+ $('byv').innerHTML=groupTable(d.by_version);$('bysrc').innerHTML=groupTable(d.by_src);$('bynat').innerHTML=groupTable(d.by_nationality);
+ var a=d.attention_check;$('qual').innerHTML=table([[d.median_duration_sec==null?'-':d.median_duration_sec,a.answered,a.failed,a.fail_rate_pct==null?'-':a.fail_rate_pct+'%']],['median duration (s)','attention answered','attention failed','failure rate']);
+ $('drop').innerHTML=table(Object.keys(d.dropoff_by_page).map(function(k){return[k,d.dropoff_by_page[k]]}),['last page','sessions']);
+ var base=location.origin+SURVEY,ph='';['A','B','C'].forEach(function(v){['zh','en'].forEach(function(l){ph+='<a target="_blank" rel="noopener" href="'+base+'?preview='+v+'&lang='+l+'&test=1">Version '+v+' · '+l.toUpperCase()+'</a> &nbsp; '})});$('prev').innerHTML=ph;
+ }).catch(function(e){$('login').style.display='block';$('lerr').textContent=e===401||e===403?'Not authorised.':'Could not load.'})}
+$('go').onclick=function(){fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('em').value,password:$('pw').value})}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){hdr={Authorization:'Bearer '+j.access_token};load()}).catch(function(){$('lerr').textContent='Sign-in failed.'})};
+$('gosp').onclick=function(){hdr={'X-Study3-Admin-Password':$('sp').value};load()};
+$('refresh').onclick=load;$('inctest').onchange=load;
+$('closed').onchange=function(){api('/admin/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({is_closed:$('closed').checked})}).then(load)};
+Array.prototype.forEach.call(document.querySelectorAll('[data-x]'),function(b){b.onclick=function(){var n=b.getAttribute('data-x');api('/admin/export/'+n+'.csv?include_test='+($('inctest').checked?'true':'false')).then(function(r){return r.blob()}).then(function(bl){var a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='study3_'+n+'.csv';document.body.appendChild(a);a.click();a.remove()})}});
+// already signed in to the site as admin (session cookie)? open the dashboard directly
+api('/admin/stats').then(function(){load()}).catch(function(){});
+$('mk').onclick=function(){var s=$('seed').value.trim();var u=location.origin+SURVEY+(s?'?src='+encodeURIComponent(s):'');$('seedout').innerHTML='<input type="text" readonly style="width:100%" value="'+esc(u)+'">'};
+})();
+</script>
+</body>
+</html>

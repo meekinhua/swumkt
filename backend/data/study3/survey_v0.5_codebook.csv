@@ -1,0 +1,119 @@
+﻿variable,page_id,type,min,max,value_labels_en,en_text
+VERSION,assignment,single,1,3,1=A; 2=B; 3=C,Questionnaire version (A/B/C) assigned server-side; determines scenario and manipulation-check content
+C1,p0_consent,single,1,2,"1=Yes, I agree; 2=No (end of questionnaire)","I have read the information above, I am 18 years old or over, and I agree to take part."
+S1,p1_screen,single,1,4,1=Chinese; 2=Japanese; 3=South Korean; 4=Other (end),What is your nationality?
+S2,p1_screen,single,1,5,1=China; 2=Japan; 3=South Korea; 4=Thailand; 5=Other: ____,In which country do you currently live?
+S2_other,p1_screen,text,,,,Free text if option 5 (Other) is chosen: In which country do you currently live?
+S3,p1_screen,single,1,4,1=Chinese; 2=Japanese; 3=Korean; 4=Other: ____,What is your first (native) language?
+S3_other,p1_screen,text,,,,Free text if option 4 (Other) is chosen: What is your first (native) language?
+S4,p1_screen,single,1,2,1=Yes; 2=No (end),"In the past 3 years, have you stayed at a hotel for leisure?"
+E1,p2_expect,scale,1,5,1=Poor; 2=Basic; 3=Standard; 4=Very good; 5=Excellent,Room
+E2,p2_expect,scale,1,5,1=Poor; 2=Basic; 3=Standard; 4=Very good; 5=Excellent,Staff
+E3,p2_expect,scale,1,5,1=Poor; 2=Basic; 3=Standard; 4=Very good; 5=Excellent,Location
+E4,p2_expect,scale,1,5,1=Poor; 2=Basic; 3=Standard; 4=Very good; 5=Excellent,Value for money
+E5,p2_expect,scale,1,5,1=Poor; 2=Basic; 3=Standard; 4=Very good; 5=Excellent,Breakfast
+E6,p2_expect,scale,1,5,1=Poor; 2=Basic; 3=Standard; 4=Very good; 5=Excellent,Cleanliness
+E7,p2_expect,scale,1,5,1=Poor; 2=Basic; 3=Standard; 4=Very good; 5=Excellent,Facilities
+I1,p3_importance,scale,1,5,1=Not at all important; 5=Extremely important,"Room (room size, bed and condition)"
+I2,p3_importance,scale,1,5,1=Not at all important; 5=Extremely important,Staff (friendliness and speed of service)
+I3,p3_importance,scale,1,5,1=Not at all important; 5=Extremely important,Location (distance to the beach and shops)
+I4,p3_importance,scale,1,5,1=Not at all important; 5=Extremely important,Price (price compared with similar hotels)
+I5,p3_importance,scale,1,5,1=Not at all important; 5=Extremely important,Breakfast (choice and taste)
+I6,p3_importance,scale,1,5,1=Not at all important; 5=Extremely important,"Cleanliness (rooms, bathroom and pool)"
+I7,p3_importance,scale,1,5,1=Not at all important; 5=Extremely important,"Facilities (pool, spa and Wi-Fi)"
+R1,p5_realism,scale,1,5,1=Strongly disagree; 5=Strongly agree,The hotel descriptions were realistic.
+R2,p5_realism,scale,1,5,1=Strongly disagree; 5=Strongly agree,It was easy to imagine myself staying at these hotels.
+K1a,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If the room is spacious and comfortable, how do you feel?"
+K1b,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If the room is small and worn, how do you feel?"
+K2a,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If staff are warm and respond immediately, how do you feel?"
+K2b,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If staff are slow and unhelpful, how do you feel?"
+K3a,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If the hotel is directly on the beach, close to shops, how do you feel?"
+K3b,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If the hotel is far from the beach and shops, how do you feel?"
+K4a,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If the price is lower than similar hotels, how do you feel?"
+K4b,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If the price is higher than similar hotels, how do you feel?"
+K5a,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If breakfast is varied and delicious, how do you feel?"
+K5b,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If breakfast has few choices and is not tasty, how do you feel?"
+K6a,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If the hotel is spotless, how do you feel?"
+K6b,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If the hotel is noticeably dirty, how do you feel?"
+K7a,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If the pool, spa and Wi-Fi are excellent, how do you feel?"
+K7b,p6_kano,scale,1,5,1=I like it; 2=I expect it; 3=I am neutral; 4=I can tolerate it; 5=I dislike it,"If the pool is old and the Wi-Fi is weak, how do you feel?"
+T1,p7_travel,single,1,5,1=None; 2=1; 3=2–3; 4=4–6; 5=7 or more,How many leisure trips abroad have you taken in the past 5 years?
+T3,p7_travel,single,1,3,"1=No; 2=Yes, but not Phuket; 3=Yes, including Phuket",Have you ever visited Thailand?
+T4,p7_travel,single,1,6,1=Alone; 2=Partner / spouse; 3=Family with children; 4=Friends; 5=Tour group; 6=Other,"On your most recent holiday trip, who did you travel with?"
+T5,p7_travel,single,1,3,1=3-star or below; 2=4-star; 3=5-star,What class of hotel do you usually choose on holiday?
+T6,p7_travel,single,1,5,1=Never; 2=Rarely; 3=Sometimes; 4=Often; 5=Almost always,How often do you write online reviews of hotels you stay in?
+T7,p7_travel,single,1,4,1=Never; 2=Less than 1 year; 3=1 to less than 3 years; 4=3 years or more,"In total, how long have you lived outside your home country?"
+T8,p7_travel,single,1,4,1=0; 2=1; 3=2–3; 4=4 or more,"In the past 3 years, how many times have you stayed at a beach hotel or beach resort outside your home country?"
+T9,p7_travel,single,1,5,1=None; 2=1–2; 3=3–5; 4=6–10; 5=More than 10,"Not counting your home country, how many countries have you visited?"
+U2,p8_values,scale,1,5,1=Strongly disagree; 5=Strongly agree,It is important to closely follow instructions and procedures.
+U5,p8_values,scale,1,5,1=Strongly disagree; 5=Strongly agree,Instructions for operations are important.
+U3,p8_values,scale,1,5,1=Strongly disagree; 5=Strongly agree,Rules and regulations are important because they inform me of what is expected of me.
+U4,p8_values,scale,1,5,1=Strongly disagree; 5=Strongly agree,Standardized work procedures are helpful.
+U1,p8_values,scale,1,5,1=Strongly disagree; 5=Strongly agree,It is important to have instructions spelled out in detail so that I always know what I’m expected to do.
+D1,p9_about,single,1,5,1=18–24; 2=25–34; 3=35–44; 4=45–54; 5=55 or over,Age
+D2,p9_about,single,1,4,1=Female; 2=Male; 3=Other; 4=Prefer not to say,Gender
+D3,p9_about,single,1,6,1=Junior secondary school or below; 2=Senior secondary or vocational school; 3=College diploma; 4=Bachelor's degree; 5=Master's degree; 6=Doctorate,Highest education
+D4,p9_about,text,,,,"If you are a Chinese national: in which province, autonomous region, municipality or special administrative region did you mainly grow up?"
+OPEN1,p9_about,text,,,,Was anything unclear or strange in this questionnaire? (optional)
+A1a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+A1b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+A2a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+A2b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+A3a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+A3b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+A4a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+A4b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+A5a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+A5b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+A6a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+A6b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+A7a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+A7b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+A8a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+A8b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+A9a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+A9b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+B1a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+B1b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+B2a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+B2b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+B3a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+B3b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+B4a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+B4b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+B5a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+B5b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+B6a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+B6b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+B7a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+B7b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+B8a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+B8b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+B9a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+B9b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+C1a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+C1b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+C2a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+C2b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+C3a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+C3b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+C4a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+C4b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+C5a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+C5b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+C6a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+C6b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+C7a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+C7b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+C8a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+C8b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+C9a,p4_scenarios,scale,1,7,1=Very dissatisfied; 7=Very satisfied,"Overall, how satisfied would you be with this stay?"
+C9b,p4_scenarios,scale,1,5,,"Overall, how many stars would you give this stay?"
+ATT,p4_scenarios,scale,1,5,,"To show you are reading carefully, please select “2” for this item. (correct value = 2; one per version, stored in one variable)"
+MC1,p4_scenarios,scale,1,7,1=Extremely bad; 4=Neither good nor bad; 7=Extremely good,Manipulation check 1: meaning depends on version - rates the level statement for attribute room shown in manipulation_check.versions[version] (statement text in scenario.levels)
+MC2,p4_scenarios,scale,1,7,1=Extremely bad; 4=Neither good nor bad; 7=Extremely good,Manipulation check 2: meaning depends on version - rates the level statement for attribute staff shown in manipulation_check.versions[version] (statement text in scenario.levels)
+MC3,p4_scenarios,scale,1,7,1=Extremely bad; 4=Neither good nor bad; 7=Extremely good,Manipulation check 3: meaning depends on version - rates the level statement for attribute location shown in manipulation_check.versions[version] (statement text in scenario.levels)
+MC4,p4_scenarios,scale,1,7,1=Extremely bad; 4=Neither good nor bad; 7=Extremely good,Manipulation check 4: meaning depends on version - rates the level statement for attribute value shown in manipulation_check.versions[version] (statement text in scenario.levels)
+MC5,p4_scenarios,scale,1,7,1=Extremely bad; 4=Neither good nor bad; 7=Extremely good,Manipulation check 5: meaning depends on version - rates the level statement for attribute food shown in manipulation_check.versions[version] (statement text in scenario.levels)
+MC6,p4_scenarios,scale,1,7,1=Extremely bad; 4=Neither good nor bad; 7=Extremely good,Manipulation check 6: meaning depends on version - rates the level statement for attribute clean shown in manipulation_check.versions[version] (statement text in scenario.levels)
+MC7,p4_scenarios,scale,1,7,1=Extremely bad; 4=Neither good nor bad; 7=Extremely good,Manipulation check 7: meaning depends on version - rates the level statement for attribute facilities shown in manipulation_check.versions[version] (statement text in scenario.levels)

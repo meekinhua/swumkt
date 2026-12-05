@@ -8456,6 +8456,11 @@ from routes.coursework import get_coursework_routes, seed_faculty_courses
 
 api_router.include_router(get_coursework_routes(db, get_current_user, get_current_user_optional))
 
+# ============ STUDY 3 — anonymous hotel survey (JIM-26-0210) ============
+from routes.study3 import get_study3_routes, ensure_study3_indexes
+
+api_router.include_router(get_study3_routes(db, get_current_user_optional))
+
 # ============ CONJOINT ANALYSIS ============
 from routes.conjoint import get_conjoint_routes
 
@@ -8758,6 +8763,11 @@ async def startup_db_client():
             logging.info(f"[COURSEWORK] Seeded faculty courses: {cw_res}")
     except Exception as e:
         logging.warning(f"[COURSEWORK] Skipped startup seed: {e}")
+
+    try:
+        await ensure_study3_indexes(db)
+    except Exception as e:
+        logging.warning(f"[STUDY3] Skipped index setup: {e}")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

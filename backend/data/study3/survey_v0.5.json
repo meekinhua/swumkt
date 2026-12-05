@@ -1,0 +1,2212 @@
+{
+  "meta": {
+    "study": "JIM-26-0210 Study 3",
+    "instrument_version": "0.5",
+    "languages": [
+      "zh",
+      "en"
+    ],
+    "default_language": "zh",
+    "generated_from": "code/15_build_study3_v05.py",
+    "version_assignment": "server_random_equal_probability",
+    "profiles_per_version": 9,
+    "randomize_profile_order_per_respondent": true
+  },
+  "title": {
+    "en": "Hotel Stay Experience Survey",
+    "zh": "酒店住宿体验调查"
+  },
+  "flow": [
+    {
+      "page_id": "p0_consent",
+      "kind": "items",
+      "lead_in": [],
+      "items": [
+        {
+          "code": "C0_info",
+          "type": "info",
+          "stem": {
+            "en": "You are invited to take part in a university research study about how travellers evaluate beach hotels. The questionnaire is anonymous: we do not ask for your name, e-mail or any contact details. Participation is voluntary. You may stop at any time by closing the page, and unfinished answers will not be used. There are no right or wrong answers. Results will be reported only as group summaries.",
+            "zh": "诚邀您参加一项大学开展的研究，了解旅行者如何评价海滨酒店。本问卷为匿名问卷：我们不会询问您的姓名、电子邮箱或任何联系方式。参与完全自愿。您可以随时关闭页面退出，未完成的答案将不会被使用。回答没有对错之分。研究结果仅以群体汇总的形式呈现。"
+          },
+          "required": false
+        },
+        {
+          "code": "C0_pi",
+          "type": "info",
+          "stem": {
+            "en": "Principal investigator: Assoc. Prof. Dr. Intaka Piriyakul, Srinakharinwirot University, Thailand. Contact: intaka@g.swu.ac.th.",
+            "zh": "项目负责人：Intaka Piriyakul 副教授（博士），泰国诗纳卡琳威洛大学（Srinakharinwirot University）。联系方式：intaka@g.swu.ac.th。"
+          },
+          "required": false
+        },
+        {
+          "code": "C1",
+          "type": "single",
+          "stem": {
+            "en": "I have read the information above, I am 18 years old or over, and I agree to take part.",
+            "zh": "我已阅读以上说明，年满18周岁，并同意参加本研究。"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "Yes, I agree",
+                "zh": "是，我同意"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "No (end of questionnaire)",
+                "zh": "否（问卷结束）"
+              },
+              "terminate": true
+            }
+          ],
+          "free_text_option_value": null
+        }
+      ],
+      "randomize_items": false
+    },
+    {
+      "page_id": "p1_screen",
+      "kind": "items",
+      "lead_in": [],
+      "items": [
+        {
+          "code": "S1",
+          "type": "single",
+          "stem": {
+            "en": "What is your nationality?",
+            "zh": "您的国籍是？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "Chinese",
+                "zh": "中国"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "Japanese",
+                "zh": "日本"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "South Korean",
+                "zh": "韩国"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "Other (end)",
+                "zh": "其他（问卷结束）"
+              },
+              "terminate": true
+            }
+          ],
+          "free_text_option_value": null
+        },
+        {
+          "code": "S2",
+          "type": "single",
+          "stem": {
+            "en": "In which country do you currently live?",
+            "zh": "您目前居住在哪个国家？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "China",
+                "zh": "中国"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "Japan",
+                "zh": "日本"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "South Korea",
+                "zh": "韩国"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "Thailand",
+                "zh": "泰国"
+              },
+              "terminate": false
+            },
+            {
+              "value": 5,
+              "label": {
+                "en": "Other: ____",
+                "zh": "其他：____"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": 5
+        },
+        {
+          "code": "S3",
+          "type": "single",
+          "stem": {
+            "en": "What is your first (native) language?",
+            "zh": "您的第一语言（母语）是什么？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "Chinese",
+                "zh": "中文"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "Japanese",
+                "zh": "日语"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "Korean",
+                "zh": "韩语"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "Other: ____",
+                "zh": "其他：____"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": 4
+        },
+        {
+          "code": "S4",
+          "type": "single",
+          "stem": {
+            "en": "In the past 3 years, have you stayed at a hotel for leisure?",
+            "zh": "过去3年内，您是否曾因休闲旅游而入住酒店？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "Yes",
+                "zh": "是"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "No (end)",
+                "zh": "否（问卷结束）"
+              },
+              "terminate": true
+            }
+          ],
+          "free_text_option_value": null
+        }
+      ],
+      "randomize_items": false
+    },
+    {
+      "page_id": "p2_expect",
+      "kind": "items",
+      "lead_in": [
+        {
+          "code": "E0",
+          "text": {
+            "en": "At a 4-star beach hotel, what level of each feature do you consider normal — the level you expect without being surprised?  1 = Poor   2 = Basic   3 = Standard   4 = Very good   5 = Excellent",
+            "zh": "在四星级海滨酒店，您认为以下各项处于什么水平属于“正常水平”——即您预期会有、不会感到意外的水平？  1 = 差   2 = 基础   3 = 标准   4 = 很好   5 = 优秀"
+          }
+        }
+      ],
+      "items": [
+        {
+          "code": "E1",
+          "type": "scale",
+          "stem": {
+            "en": "Room",
+            "zh": "客房"
+          },
+          "required": true,
+          "scale": "expectation5"
+        },
+        {
+          "code": "E2",
+          "type": "scale",
+          "stem": {
+            "en": "Staff",
+            "zh": "员工"
+          },
+          "required": true,
+          "scale": "expectation5"
+        },
+        {
+          "code": "E3",
+          "type": "scale",
+          "stem": {
+            "en": "Location",
+            "zh": "位置"
+          },
+          "required": true,
+          "scale": "expectation5"
+        },
+        {
+          "code": "E4",
+          "type": "scale",
+          "stem": {
+            "en": "Value for money",
+            "zh": "性价比"
+          },
+          "required": true,
+          "scale": "expectation5"
+        },
+        {
+          "code": "E5",
+          "type": "scale",
+          "stem": {
+            "en": "Breakfast",
+            "zh": "早餐"
+          },
+          "required": true,
+          "scale": "expectation5"
+        },
+        {
+          "code": "E6",
+          "type": "scale",
+          "stem": {
+            "en": "Cleanliness",
+            "zh": "清洁度"
+          },
+          "required": true,
+          "scale": "expectation5"
+        },
+        {
+          "code": "E7",
+          "type": "scale",
+          "stem": {
+            "en": "Facilities",
+            "zh": "设施"
+          },
+          "required": true,
+          "scale": "expectation5"
+        }
+      ],
+      "randomize_items": false
+    },
+    {
+      "page_id": "p3_importance",
+      "kind": "items",
+      "lead_in": [
+        {
+          "code": "I0",
+          "text": {
+            "en": "How important is each feature to you when you choose a beach hotel?  1 = Not at all important … 5 = Extremely important",
+            "zh": "选择海滨酒店时，以下各项对您有多重要？  1 = 完全不重要 … 5 = 极其重要"
+          }
+        }
+      ],
+      "items": [
+        {
+          "code": "I1",
+          "type": "scale",
+          "stem": {
+            "en": "Room (room size, bed and condition)",
+            "zh": "客房（房间大小、床铺和房间状况）"
+          },
+          "required": true,
+          "scale": "importance5"
+        },
+        {
+          "code": "I2",
+          "type": "scale",
+          "stem": {
+            "en": "Staff (friendliness and speed of service)",
+            "zh": "员工（服务的亲切度和速度）"
+          },
+          "required": true,
+          "scale": "importance5"
+        },
+        {
+          "code": "I3",
+          "type": "scale",
+          "stem": {
+            "en": "Location (distance to the beach and shops)",
+            "zh": "位置（与海滩和商店的距离）"
+          },
+          "required": true,
+          "scale": "importance5"
+        },
+        {
+          "code": "I4",
+          "type": "scale",
+          "stem": {
+            "en": "Price (price compared with similar hotels)",
+            "zh": "价格（与同类酒店相比的价格水平）"
+          },
+          "required": true,
+          "scale": "importance5"
+        },
+        {
+          "code": "I5",
+          "type": "scale",
+          "stem": {
+            "en": "Breakfast (choice and taste)",
+            "zh": "早餐（种类和味道）"
+          },
+          "required": true,
+          "scale": "importance5"
+        },
+        {
+          "code": "I6",
+          "type": "scale",
+          "stem": {
+            "en": "Cleanliness (rooms, bathroom and pool)",
+            "zh": "清洁度（客房、浴室和泳池）"
+          },
+          "required": true,
+          "scale": "importance5"
+        },
+        {
+          "code": "I7",
+          "type": "scale",
+          "stem": {
+            "en": "Facilities (pool, spa and Wi-Fi)",
+            "zh": "设施（泳池、水疗和 Wi-Fi）"
+          },
+          "required": true,
+          "scale": "importance5"
+        }
+      ],
+      "randomize_items": false
+    },
+    {
+      "page_id": "p4_scenarios",
+      "kind": "scenario_block",
+      "lead_in": [],
+      "items": [],
+      "randomize_items": false
+    },
+    {
+      "page_id": "p5_realism",
+      "kind": "items",
+      "lead_in": [
+        {
+          "code": "R0",
+          "text": {
+            "en": "Please answer the next two questions about the 9 hotel descriptions you rated earlier.",
+            "zh": "请就您之前评价过的9家酒店的描述回答以下两个问题。"
+          }
+        }
+      ],
+      "items": [
+        {
+          "code": "R1",
+          "type": "scale",
+          "stem": {
+            "en": "The hotel descriptions were realistic.",
+            "zh": "这些酒店描述贴近现实。"
+          },
+          "required": true,
+          "scale": "agree5"
+        },
+        {
+          "code": "R2",
+          "type": "scale",
+          "stem": {
+            "en": "It was easy to imagine myself staying at these hotels.",
+            "zh": "我很容易想象自己入住这些酒店。"
+          },
+          "required": true,
+          "scale": "agree5"
+        }
+      ],
+      "randomize_items": false
+    },
+    {
+      "page_id": "p6_kano",
+      "kind": "items",
+      "lead_in": [
+        {
+          "code": "K0",
+          "text": {
+            "en": "For each situation at a beach hotel, choose the answer that best describes how you would feel.  1 = I like it   2 = I expect it   3 = I am neutral   4 = I can tolerate it   5 = I dislike it",
+            "zh": "针对海滨酒店的每种情形，请选择最符合您感受的答案。  1 = 我喜欢   2 = 理应如此   3 = 无所谓   4 = 勉强接受   5 = 我不喜欢"
+          }
+        }
+      ],
+      "items": [
+        {
+          "code": "K1a",
+          "type": "scale",
+          "stem": {
+            "en": "If the room is spacious and comfortable, how do you feel?",
+            "zh": "如果房间宽敞舒适，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K1"
+        },
+        {
+          "code": "K1b",
+          "type": "scale",
+          "stem": {
+            "en": "If the room is small and worn, how do you feel?",
+            "zh": "如果房间狭小陈旧，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K1"
+        },
+        {
+          "code": "K2a",
+          "type": "scale",
+          "stem": {
+            "en": "If staff are warm and respond immediately, how do you feel?",
+            "zh": "如果员工热情，并能立即响应您的需求，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K2"
+        },
+        {
+          "code": "K2b",
+          "type": "scale",
+          "stem": {
+            "en": "If staff are slow and unhelpful, how do you feel?",
+            "zh": "如果员工反应迟缓、不乐于帮忙，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K2"
+        },
+        {
+          "code": "K3a",
+          "type": "scale",
+          "stem": {
+            "en": "If the hotel is directly on the beach, close to shops, how do you feel?",
+            "zh": "如果酒店正对海滩，紧邻商店，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K3"
+        },
+        {
+          "code": "K3b",
+          "type": "scale",
+          "stem": {
+            "en": "If the hotel is far from the beach and shops, how do you feel?",
+            "zh": "如果酒店远离海滩和商店，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K3"
+        },
+        {
+          "code": "K4a",
+          "type": "scale",
+          "stem": {
+            "en": "If the price is lower than similar hotels, how do you feel?",
+            "zh": "如果价格低于附近的同类酒店，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K4"
+        },
+        {
+          "code": "K4b",
+          "type": "scale",
+          "stem": {
+            "en": "If the price is higher than similar hotels, how do you feel?",
+            "zh": "如果价格高于附近的同类酒店，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K4"
+        },
+        {
+          "code": "K5a",
+          "type": "scale",
+          "stem": {
+            "en": "If breakfast is varied and delicious, how do you feel?",
+            "zh": "如果早餐种类丰富、味道美味，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K5"
+        },
+        {
+          "code": "K5b",
+          "type": "scale",
+          "stem": {
+            "en": "If breakfast has few choices and is not tasty, how do you feel?",
+            "zh": "如果早餐选择很少、味道不好，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K5"
+        },
+        {
+          "code": "K6a",
+          "type": "scale",
+          "stem": {
+            "en": "If the hotel is spotless, how do you feel?",
+            "zh": "如果酒店一尘不染，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K6"
+        },
+        {
+          "code": "K6b",
+          "type": "scale",
+          "stem": {
+            "en": "If the hotel is noticeably dirty, how do you feel?",
+            "zh": "如果酒店很不干净，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K6"
+        },
+        {
+          "code": "K7a",
+          "type": "scale",
+          "stem": {
+            "en": "If the pool, spa and Wi-Fi are excellent, how do you feel?",
+            "zh": "如果泳池、水疗和 Wi-Fi 都非常出色，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K7"
+        },
+        {
+          "code": "K7b",
+          "type": "scale",
+          "stem": {
+            "en": "If the pool is old and the Wi-Fi is weak, how do you feel?",
+            "zh": "如果泳池陈旧、Wi-Fi 信号很弱，您的感受是？"
+          },
+          "required": true,
+          "scale": "kano5",
+          "pair": "K7"
+        }
+      ],
+      "randomize_items": false
+    },
+    {
+      "page_id": "p7_travel",
+      "kind": "items",
+      "lead_in": [],
+      "items": [
+        {
+          "code": "T1",
+          "type": "single",
+          "stem": {
+            "en": "How many leisure trips abroad have you taken in the past 5 years?",
+            "zh": "过去5年里，您出国休闲旅行了多少次？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "None",
+                "zh": "0次"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "1",
+                "zh": "1次"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "2–3",
+                "zh": "2–3次"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "4–6",
+                "zh": "4–6次"
+              },
+              "terminate": false
+            },
+            {
+              "value": 5,
+              "label": {
+                "en": "7 or more",
+                "zh": "7次或以上"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": null
+        },
+        {
+          "code": "T3",
+          "type": "single",
+          "stem": {
+            "en": "Have you ever visited Thailand?",
+            "zh": "您是否去过泰国？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "No",
+                "zh": "没有"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "Yes, but not Phuket",
+                "zh": "去过，但没去过普吉岛"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "Yes, including Phuket",
+                "zh": "去过，包括普吉岛"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": null
+        },
+        {
+          "code": "T4",
+          "type": "single",
+          "stem": {
+            "en": "On your most recent holiday trip, who did you travel with?",
+            "zh": "在您最近一次度假旅行中，您和谁同行？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "Alone",
+                "zh": "独自一人"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "Partner / spouse",
+                "zh": "伴侣／配偶"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "Family with children",
+                "zh": "带孩子的家庭"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "Friends",
+                "zh": "朋友"
+              },
+              "terminate": false
+            },
+            {
+              "value": 5,
+              "label": {
+                "en": "Tour group",
+                "zh": "旅行团"
+              },
+              "terminate": false
+            },
+            {
+              "value": 6,
+              "label": {
+                "en": "Other",
+                "zh": "其他"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": null
+        },
+        {
+          "code": "T5",
+          "type": "single",
+          "stem": {
+            "en": "What class of hotel do you usually choose on holiday?",
+            "zh": "度假时，您通常选择哪一档酒店？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "3-star or below",
+                "zh": "三星级及以下"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "4-star",
+                "zh": "四星级"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "5-star",
+                "zh": "五星级"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": null
+        },
+        {
+          "code": "T6",
+          "type": "single",
+          "stem": {
+            "en": "How often do you write online reviews of hotels you stay in?",
+            "zh": "您多久会为住过的酒店撰写一次在线评价？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "Never",
+                "zh": "从不"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "Rarely",
+                "zh": "很少"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "Sometimes",
+                "zh": "有时"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "Often",
+                "zh": "经常"
+              },
+              "terminate": false
+            },
+            {
+              "value": 5,
+              "label": {
+                "en": "Almost always",
+                "zh": "几乎每次"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": null
+        },
+        {
+          "code": "T7",
+          "type": "single",
+          "stem": {
+            "en": "In total, how long have you lived outside your home country?",
+            "zh": "您总共在本国以外居住过多长时间？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "Never",
+                "zh": "从未"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "Less than 1 year",
+                "zh": "不到1年"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "1 to less than 3 years",
+                "zh": "1年至不到3年"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "3 years or more",
+                "zh": "3年及以上"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": null
+        },
+        {
+          "code": "T8",
+          "type": "single",
+          "stem": {
+            "en": "In the past 3 years, how many times have you stayed at a beach hotel or beach resort outside your home country?",
+            "zh": "过去3年里，您在本国以外的海滨酒店或海滨度假村住过几次？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "0",
+                "zh": "0次"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "1",
+                "zh": "1次"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "2–3",
+                "zh": "2–3次"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "4 or more",
+                "zh": "4次或以上"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": null
+        },
+        {
+          "code": "T9",
+          "type": "single",
+          "stem": {
+            "en": "Not counting your home country, how many countries have you visited?",
+            "zh": "不算您的本国，您去过多少个国家？"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "None",
+                "zh": "0个"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "1–2",
+                "zh": "1–2个"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "3–5",
+                "zh": "3–5个"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "6–10",
+                "zh": "6–10个"
+              },
+              "terminate": false
+            },
+            {
+              "value": 5,
+              "label": {
+                "en": "More than 10",
+                "zh": "10个以上"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": null
+        }
+      ],
+      "randomize_items": false
+    },
+    {
+      "page_id": "p8_values",
+      "kind": "items",
+      "lead_in": [
+        {
+          "code": "U0",
+          "text": {
+            "en": "How much do you agree with each statement?  1 = Strongly disagree … 5 = Strongly agree.",
+            "zh": "请问您对以下每项陈述的同意程度如何？  1 = 非常不同意 … 5 = 非常同意"
+          }
+        }
+      ],
+      "items": [
+        {
+          "code": "U2",
+          "type": "scale",
+          "stem": {
+            "en": "It is important to closely follow instructions and procedures.",
+            "zh": "严格遵守指示和程序很重要。"
+          },
+          "required": true,
+          "scale": "agree5"
+        },
+        {
+          "code": "U5",
+          "type": "scale",
+          "stem": {
+            "en": "Instructions for operations are important.",
+            "zh": "工作中的操作指引很重要。"
+          },
+          "required": true,
+          "scale": "agree5"
+        },
+        {
+          "code": "U3",
+          "type": "scale",
+          "stem": {
+            "en": "Rules and regulations are important because they inform me of what is expected of me.",
+            "zh": "规章制度很重要，因为它们让我知道别人对我的期望。"
+          },
+          "required": true,
+          "scale": "agree5"
+        },
+        {
+          "code": "U4",
+          "type": "scale",
+          "stem": {
+            "en": "Standardized work procedures are helpful.",
+            "zh": "标准化的工作程序是有帮助的。"
+          },
+          "required": true,
+          "scale": "agree5"
+        },
+        {
+          "code": "U1",
+          "type": "scale",
+          "stem": {
+            "en": "It is important to have instructions spelled out in detail so that I always know what I’m expected to do.",
+            "zh": "把指示写得详细清楚很重要，这样我就总能知道自己该做什么。"
+          },
+          "required": true,
+          "scale": "agree5"
+        }
+      ],
+      "randomize_items": true
+    },
+    {
+      "page_id": "p9_about",
+      "kind": "items",
+      "lead_in": [],
+      "items": [
+        {
+          "code": "D1",
+          "type": "single",
+          "stem": {
+            "en": "Age",
+            "zh": "年龄"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "18–24",
+                "zh": "18–24岁"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "25–34",
+                "zh": "25–34岁"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "35–44",
+                "zh": "35–44岁"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "45–54",
+                "zh": "45–54岁"
+              },
+              "terminate": false
+            },
+            {
+              "value": 5,
+              "label": {
+                "en": "55 or over",
+                "zh": "55岁及以上"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": null
+        },
+        {
+          "code": "D2",
+          "type": "single",
+          "stem": {
+            "en": "Gender",
+            "zh": "性别"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "Female",
+                "zh": "女"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "Male",
+                "zh": "男"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "Other",
+                "zh": "其他"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "Prefer not to say",
+                "zh": "不愿透露"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": null
+        },
+        {
+          "code": "D3",
+          "type": "single",
+          "stem": {
+            "en": "Highest education",
+            "zh": "您的最高学历"
+          },
+          "required": true,
+          "options": [
+            {
+              "value": 1,
+              "label": {
+                "en": "Junior secondary school or below",
+                "zh": "初中及以下"
+              },
+              "terminate": false
+            },
+            {
+              "value": 2,
+              "label": {
+                "en": "Senior secondary or vocational school",
+                "zh": "高中或中专"
+              },
+              "terminate": false
+            },
+            {
+              "value": 3,
+              "label": {
+                "en": "College diploma",
+                "zh": "大专"
+              },
+              "terminate": false
+            },
+            {
+              "value": 4,
+              "label": {
+                "en": "Bachelor's degree",
+                "zh": "本科"
+              },
+              "terminate": false
+            },
+            {
+              "value": 5,
+              "label": {
+                "en": "Master's degree",
+                "zh": "硕士"
+              },
+              "terminate": false
+            },
+            {
+              "value": 6,
+              "label": {
+                "en": "Doctorate",
+                "zh": "博士"
+              },
+              "terminate": false
+            }
+          ],
+          "free_text_option_value": null
+        },
+        {
+          "code": "D4",
+          "type": "text",
+          "stem": {
+            "en": "If you are a Chinese national: in which province, autonomous region, municipality or special administrative region did you mainly grow up?",
+            "zh": "如果您是中国公民：您主要在哪个省、自治区、直辖市或特别行政区长大？"
+          },
+          "required": false
+        },
+        {
+          "code": "OPEN1",
+          "type": "text",
+          "stem": {
+            "en": "Was anything unclear or strange in this questionnaire? (optional)",
+            "zh": "本问卷中有没有哪里不清楚或让您觉得奇怪？（选填）"
+          },
+          "required": false
+        }
+      ],
+      "randomize_items": false
+    },
+    {
+      "page_id": "p10_end",
+      "kind": "end",
+      "lead_in": [
+        {
+          "code": "THANKS",
+          "text": {
+            "en": "Thank you. If you know others who travel for leisure, please share this link with them.",
+            "zh": "谢谢您的参与。如果您认识喜欢度假旅行的朋友，欢迎将本问卷链接分享给他们。"
+          }
+        }
+      ],
+      "items": [],
+      "randomize_items": false
+    }
+  ],
+  "scales": {
+    "agree5": {
+      "min": 1,
+      "max": 5,
+      "labels": [
+        {
+          "value": 1,
+          "label": {
+            "en": "Strongly disagree",
+            "zh": "非常不同意"
+          }
+        },
+        {
+          "value": 5,
+          "label": {
+            "en": "Strongly agree",
+            "zh": "非常同意"
+          }
+        }
+      ]
+    },
+    "satisfaction7": {
+      "min": 1,
+      "max": 7,
+      "labels": [
+        {
+          "value": 1,
+          "label": {
+            "en": "Very dissatisfied",
+            "zh": "非常不满意"
+          }
+        },
+        {
+          "value": 7,
+          "label": {
+            "en": "Very satisfied",
+            "zh": "非常满意"
+          }
+        }
+      ]
+    },
+    "stars5": {
+      "min": 1,
+      "max": 5,
+      "labels": []
+    },
+    "expectation5": {
+      "min": 1,
+      "max": 5,
+      "labels": [
+        {
+          "value": 1,
+          "label": {
+            "en": "Poor",
+            "zh": "差"
+          }
+        },
+        {
+          "value": 2,
+          "label": {
+            "en": "Basic",
+            "zh": "基础"
+          }
+        },
+        {
+          "value": 3,
+          "label": {
+            "en": "Standard",
+            "zh": "标准"
+          }
+        },
+        {
+          "value": 4,
+          "label": {
+            "en": "Very good",
+            "zh": "很好"
+          }
+        },
+        {
+          "value": 5,
+          "label": {
+            "en": "Excellent",
+            "zh": "优秀"
+          }
+        }
+      ]
+    },
+    "importance5": {
+      "min": 1,
+      "max": 5,
+      "labels": [
+        {
+          "value": 1,
+          "label": {
+            "en": "Not at all important",
+            "zh": "完全不重要"
+          }
+        },
+        {
+          "value": 5,
+          "label": {
+            "en": "Extremely important",
+            "zh": "极其重要"
+          }
+        }
+      ]
+    },
+    "kano5": {
+      "min": 1,
+      "max": 5,
+      "labels": [
+        {
+          "value": 1,
+          "label": {
+            "en": "I like it",
+            "zh": "我喜欢"
+          }
+        },
+        {
+          "value": 2,
+          "label": {
+            "en": "I expect it",
+            "zh": "理应如此"
+          }
+        },
+        {
+          "value": 3,
+          "label": {
+            "en": "I am neutral",
+            "zh": "无所谓"
+          }
+        },
+        {
+          "value": 4,
+          "label": {
+            "en": "I can tolerate it",
+            "zh": "勉强接受"
+          }
+        },
+        {
+          "value": 5,
+          "label": {
+            "en": "I dislike it",
+            "zh": "我不喜欢"
+          }
+        }
+      ]
+    },
+    "badgood7": {
+      "min": 1,
+      "max": 7,
+      "labels": [
+        {
+          "value": 1,
+          "label": {
+            "en": "Extremely bad",
+            "zh": "极差"
+          }
+        },
+        {
+          "value": 4,
+          "label": {
+            "en": "Neither good nor bad",
+            "zh": "说不上好或差"
+          }
+        },
+        {
+          "value": 7,
+          "label": {
+            "en": "Extremely good",
+            "zh": "极好"
+          }
+        }
+      ]
+    }
+  },
+  "scenario": {
+    "intro": {
+      "en": "Imagine you are on a leisure trip to a beach destination in Southeast Asia and staying 3 nights at a 4-star beach hotel. Below are 9 different hotels. Each one is described on the same seven points. Please read each description and rate the stay as if you had experienced it yourself.",
+      "zh": "设想您正在东南亚的一个海滨目的地进行休闲旅行，将在一家四星级海滨酒店住3晚。下面是9家不同的酒店，每家都用同样的七个方面来描述。请阅读每一则描述，并像亲身体验过一样对这次住宿作出评价。"
+    },
+    "hotel_label": {
+      "en": "Hotel",
+      "zh": "酒店"
+    },
+    "attributes": [
+      {
+        "key": "room",
+        "label": {
+          "en": "Room",
+          "zh": "客房"
+        }
+      },
+      {
+        "key": "staff",
+        "label": {
+          "en": "Staff",
+          "zh": "员工"
+        }
+      },
+      {
+        "key": "location",
+        "label": {
+          "en": "Location",
+          "zh": "位置"
+        }
+      },
+      {
+        "key": "value",
+        "label": {
+          "en": "Price",
+          "zh": "价格"
+        }
+      },
+      {
+        "key": "food",
+        "label": {
+          "en": "Breakfast",
+          "zh": "早餐"
+        }
+      },
+      {
+        "key": "clean",
+        "label": {
+          "en": "Cleanliness",
+          "zh": "清洁度"
+        }
+      },
+      {
+        "key": "facilities",
+        "label": {
+          "en": "Facilities",
+          "zh": "设施"
+        }
+      }
+    ],
+    "levels": {
+      "room": [
+        {
+          "en": "The room is small and worn. The air-conditioner is noisy and there is a damp smell.",
+          "zh": "房间小而陈旧。空调噪音大，还有潮湿的气味。"
+        },
+        {
+          "en": "The room is an ordinary size and in acceptable condition. Everything works.",
+          "zh": "房间大小一般，状况尚可。房内设备都能正常使用。"
+        },
+        {
+          "en": "The room is spacious, with a large comfortable bed and a sea view.",
+          "zh": "房间宽敞，有一张宽大舒适的床，还能看到海景。"
+        }
+      ],
+      "staff": [
+        {
+          "en": "Staff are slow to respond and unhelpful when you ask for assistance.",
+          "zh": "员工反应迟缓，您需要帮助时也不太愿意帮忙。"
+        },
+        {
+          "en": "Staff are polite and handle your requests in a normal amount of time.",
+          "zh": "员工礼貌，处理您的请求所用时间正常。"
+        },
+        {
+          "en": "Staff are warm, remember your name, and solve every request immediately.",
+          "zh": "员工热情，记得您的名字，并会立即解决您的每一项请求。"
+        }
+      ],
+      "location": [
+        {
+          "en": "The hotel is far from the beach and shops. You need a taxi to go anywhere.",
+          "zh": "酒店离海滩和商店很远，去哪儿都得打车。"
+        },
+        {
+          "en": "The beach and shops are a 10 to 15 minute walk away.",
+          "zh": "步行10到15分钟可到海滩和商店。"
+        },
+        {
+          "en": "The hotel is directly on the beach, with restaurants and shops next door.",
+          "zh": "酒店正对海滩，旁边就是餐厅和商店。"
+        }
+      ],
+      "value": [
+        {
+          "en": "The price is clearly higher than similar hotels nearby.",
+          "zh": "价格明显高于附近的同类酒店。"
+        },
+        {
+          "en": "The price is about the same as similar hotels nearby.",
+          "zh": "价格与附近的同类酒店差不多。"
+        },
+        {
+          "en": "The price is clearly lower than similar hotels nearby.",
+          "zh": "价格明显低于附近的同类酒店。"
+        }
+      ],
+      "food": [
+        {
+          "en": "Breakfast has few choices and the food is not tasty.",
+          "zh": "早餐选择很少，食物不好吃。"
+        },
+        {
+          "en": "Breakfast has an ordinary selection and the taste is acceptable.",
+          "zh": "早餐种类一般，味道尚可。"
+        },
+        {
+          "en": "Breakfast has a wide selection and the food is delicious.",
+          "zh": "早餐种类丰富，食物非常美味。"
+        }
+      ],
+      "clean": [
+        {
+          "en": "You notice dust in the room, stains in the bathroom, and cloudy pool water.",
+          "zh": "您注意到房间里有灰尘，浴室有污渍，泳池的水也很浑浊。"
+        },
+        {
+          "en": "The hotel is generally clean, with only minor imperfections.",
+          "zh": "酒店整体干净，只有一些细微的不足。"
+        },
+        {
+          "en": "The hotel is spotless. Rooms and public areas are cleaned thoroughly every day.",
+          "zh": "酒店一尘不染，客房和公共区域每天都被彻底清洁。"
+        }
+      ],
+      "facilities": [
+        {
+          "en": "The pool is small and old, and the Wi-Fi is weak.",
+          "zh": "泳池又小又旧，Wi-Fi 信号很弱。"
+        },
+        {
+          "en": "The pool and Wi-Fi are standard and work adequately.",
+          "zh": "泳池和 Wi-Fi 都是标准水平，能够满足使用。"
+        },
+        {
+          "en": "There are large, well-kept pools, a spa, a kids' club, and fast Wi-Fi.",
+          "zh": "有宽敞、维护良好的泳池，还有水疗中心、儿童俱乐部和高速 Wi-Fi。"
+        }
+      ]
+    },
+    "rating_items": [
+      {
+        "code_suffix": "a",
+        "stem": {
+          "en": "Overall, how satisfied would you be with this stay?",
+          "zh": "总体而言，您对这次住宿会有多满意？"
+        },
+        "scale": "satisfaction7"
+      },
+      {
+        "code_suffix": "b",
+        "stem": {
+          "en": "Overall, how many stars would you give this stay?",
+          "zh": "总体而言，您会给这次住宿打几星（满分5星）？"
+        },
+        "scale": "stars5"
+      }
+    ],
+    "versions": {
+      "A": [
+        {
+          "profile": 1,
+          "levels": {
+            "room": 0,
+            "staff": 0,
+            "location": 0,
+            "value": 0,
+            "food": 1,
+            "clean": 1,
+            "facilities": 1
+          }
+        },
+        {
+          "profile": 2,
+          "levels": {
+            "room": 2,
+            "staff": 0,
+            "location": 0,
+            "value": 2,
+            "food": 2,
+            "clean": 2,
+            "facilities": 0
+          }
+        },
+        {
+          "profile": 3,
+          "levels": {
+            "room": 0,
+            "staff": 2,
+            "location": 1,
+            "value": 1,
+            "food": 1,
+            "clean": 0,
+            "facilities": 0
+          }
+        },
+        {
+          "profile": 4,
+          "levels": {
+            "room": 1,
+            "staff": 1,
+            "location": 2,
+            "value": 0,
+            "food": 0,
+            "clean": 1,
+            "facilities": 0
+          }
+        },
+        {
+          "profile": 5,
+          "levels": {
+            "room": 2,
+            "staff": 1,
+            "location": 2,
+            "value": 1,
+            "food": 2,
+            "clean": 0,
+            "facilities": 1
+          }
+        },
+        {
+          "profile": 6,
+          "levels": {
+            "room": 1,
+            "staff": 2,
+            "location": 1,
+            "value": 2,
+            "food": 0,
+            "clean": 2,
+            "facilities": 1
+          }
+        },
+        {
+          "profile": 7,
+          "levels": {
+            "room": 1,
+            "staff": 0,
+            "location": 0,
+            "value": 1,
+            "food": 0,
+            "clean": 0,
+            "facilities": 2
+          }
+        },
+        {
+          "profile": 8,
+          "levels": {
+            "room": 2,
+            "staff": 2,
+            "location": 1,
+            "value": 0,
+            "food": 2,
+            "clean": 1,
+            "facilities": 2
+          }
+        },
+        {
+          "profile": 9,
+          "levels": {
+            "room": 0,
+            "staff": 1,
+            "location": 2,
+            "value": 2,
+            "food": 1,
+            "clean": 2,
+            "facilities": 2
+          }
+        }
+      ],
+      "B": [
+        {
+          "profile": 1,
+          "levels": {
+            "room": 0,
+            "staff": 1,
+            "location": 1,
+            "value": 0,
+            "food": 0,
+            "clean": 0,
+            "facilities": 1
+          }
+        },
+        {
+          "profile": 2,
+          "levels": {
+            "room": 1,
+            "staff": 2,
+            "location": 0,
+            "value": 0,
+            "food": 2,
+            "clean": 0,
+            "facilities": 0
+          }
+        },
+        {
+          "profile": 3,
+          "levels": {
+            "room": 0,
+            "staff": 2,
+            "location": 0,
+            "value": 2,
+            "food": 0,
+            "clean": 1,
+            "facilities": 2
+          }
+        },
+        {
+          "profile": 4,
+          "levels": {
+            "room": 1,
+            "staff": 0,
+            "location": 2,
+            "value": 2,
+            "food": 2,
+            "clean": 1,
+            "facilities": 1
+          }
+        },
+        {
+          "profile": 5,
+          "levels": {
+            "room": 0,
+            "staff": 0,
+            "location": 2,
+            "value": 1,
+            "food": 0,
+            "clean": 2,
+            "facilities": 0
+          }
+        },
+        {
+          "profile": 6,
+          "levels": {
+            "room": 2,
+            "staff": 0,
+            "location": 2,
+            "value": 0,
+            "food": 1,
+            "clean": 0,
+            "facilities": 2
+          }
+        },
+        {
+          "profile": 7,
+          "levels": {
+            "room": 2,
+            "staff": 2,
+            "location": 0,
+            "value": 1,
+            "food": 1,
+            "clean": 2,
+            "facilities": 1
+          }
+        },
+        {
+          "profile": 8,
+          "levels": {
+            "room": 2,
+            "staff": 1,
+            "location": 1,
+            "value": 2,
+            "food": 1,
+            "clean": 1,
+            "facilities": 0
+          }
+        },
+        {
+          "profile": 9,
+          "levels": {
+            "room": 1,
+            "staff": 1,
+            "location": 1,
+            "value": 1,
+            "food": 2,
+            "clean": 2,
+            "facilities": 2
+          }
+        }
+      ],
+      "C": [
+        {
+          "profile": 1,
+          "levels": {
+            "room": 0,
+            "staff": 2,
+            "location": 2,
+            "value": 0,
+            "food": 2,
+            "clean": 2,
+            "facilities": 1
+          }
+        },
+        {
+          "profile": 2,
+          "levels": {
+            "room": 0,
+            "staff": 1,
+            "location": 0,
+            "value": 1,
+            "food": 2,
+            "clean": 1,
+            "facilities": 0
+          }
+        },
+        {
+          "profile": 3,
+          "levels": {
+            "room": 1,
+            "staff": 1,
+            "location": 0,
+            "value": 2,
+            "food": 1,
+            "clean": 0,
+            "facilities": 1
+          }
+        },
+        {
+          "profile": 4,
+          "levels": {
+            "room": 2,
+            "staff": 1,
+            "location": 0,
+            "value": 0,
+            "food": 0,
+            "clean": 2,
+            "facilities": 2
+          }
+        },
+        {
+          "profile": 5,
+          "levels": {
+            "room": 1,
+            "staff": 2,
+            "location": 2,
+            "value": 1,
+            "food": 1,
+            "clean": 1,
+            "facilities": 2
+          }
+        },
+        {
+          "profile": 6,
+          "levels": {
+            "room": 2,
+            "staff": 0,
+            "location": 1,
+            "value": 1,
+            "food": 0,
+            "clean": 1,
+            "facilities": 1
+          }
+        },
+        {
+          "profile": 7,
+          "levels": {
+            "room": 2,
+            "staff": 2,
+            "location": 2,
+            "value": 2,
+            "food": 0,
+            "clean": 0,
+            "facilities": 0
+          }
+        },
+        {
+          "profile": 8,
+          "levels": {
+            "room": 0,
+            "staff": 0,
+            "location": 1,
+            "value": 2,
+            "food": 2,
+            "clean": 0,
+            "facilities": 2
+          }
+        },
+        {
+          "profile": 9,
+          "levels": {
+            "room": 1,
+            "staff": 0,
+            "location": 1,
+            "value": 0,
+            "food": 1,
+            "clean": 2,
+            "facilities": 0
+          }
+        }
+      ]
+    },
+    "attention_check": {
+      "stem": {
+        "en": "To show you are reading carefully, please select “2” for this item.",
+        "zh": "为表明您在认真阅读，请在本题选择“2”。"
+      },
+      "scale": {
+        "min": 1,
+        "max": 5,
+        "labels": []
+      },
+      "correct_value": 2
+    }
+  },
+  "manipulation_check": {
+    "lead_in": {
+      "en": "Now please judge single hotel features on their own. How good or bad is each of the following for a 4-star beach hotel?  1 = Extremely bad   4 = Neither good nor bad   7 = Extremely good",
+      "zh": "现在请单独评价酒店的各个方面。对于一家四星级海滨酒店，下面每一项情况有多好或多差？  1 = 极差   4 = 说不上好或差   7 = 极好"
+    },
+    "scale": "badgood7",
+    "versions": {
+      "A": [
+        {
+          "code": "MC1",
+          "attribute": "room",
+          "level": 0
+        },
+        {
+          "code": "MC2",
+          "attribute": "staff",
+          "level": 1
+        },
+        {
+          "code": "MC3",
+          "attribute": "location",
+          "level": 2
+        },
+        {
+          "code": "MC4",
+          "attribute": "value",
+          "level": 0
+        },
+        {
+          "code": "MC5",
+          "attribute": "food",
+          "level": 1
+        },
+        {
+          "code": "MC6",
+          "attribute": "clean",
+          "level": 2
+        },
+        {
+          "code": "MC7",
+          "attribute": "facilities",
+          "level": 0
+        }
+      ],
+      "B": [
+        {
+          "code": "MC1",
+          "attribute": "room",
+          "level": 1
+        },
+        {
+          "code": "MC2",
+          "attribute": "staff",
+          "level": 2
+        },
+        {
+          "code": "MC3",
+          "attribute": "location",
+          "level": 0
+        },
+        {
+          "code": "MC4",
+          "attribute": "value",
+          "level": 1
+        },
+        {
+          "code": "MC5",
+          "attribute": "food",
+          "level": 2
+        },
+        {
+          "code": "MC6",
+          "attribute": "clean",
+          "level": 0
+        },
+        {
+          "code": "MC7",
+          "attribute": "facilities",
+          "level": 1
+        }
+      ],
+      "C": [
+        {
+          "code": "MC1",
+          "attribute": "room",
+          "level": 2
+        },
+        {
+          "code": "MC2",
+          "attribute": "staff",
+          "level": 0
+        },
+        {
+          "code": "MC3",
+          "attribute": "location",
+          "level": 1
+        },
+        {
+          "code": "MC4",
+          "attribute": "value",
+          "level": 2
+        },
+        {
+          "code": "MC5",
+          "attribute": "food",
+          "level": 0
+        },
+        {
+          "code": "MC6",
+          "attribute": "clean",
+          "level": 1
+        },
+        {
+          "code": "MC7",
+          "attribute": "facilities",
+          "level": 2
+        }
+      ]
+    }
+  },
+  "wjx_only_items": [
+    {
+      "code": "BM",
+      "type": "single",
+      "stem": {
+        "en": "In which month were you born? (Gregorian calendar)",
+        "zh": "您的出生月份是？（按公历）"
+      },
+      "required": true,
+      "options": [
+        {
+          "value": 1,
+          "label": {
+            "en": "January",
+            "zh": "1月"
+          },
+          "terminate": false
+        },
+        {
+          "value": 2,
+          "label": {
+            "en": "February",
+            "zh": "2月"
+          },
+          "terminate": false
+        },
+        {
+          "value": 3,
+          "label": {
+            "en": "March",
+            "zh": "3月"
+          },
+          "terminate": false
+        },
+        {
+          "value": 4,
+          "label": {
+            "en": "April",
+            "zh": "4月"
+          },
+          "terminate": false
+        },
+        {
+          "value": 5,
+          "label": {
+            "en": "May",
+            "zh": "5月"
+          },
+          "terminate": false
+        },
+        {
+          "value": 6,
+          "label": {
+            "en": "June",
+            "zh": "6月"
+          },
+          "terminate": false
+        },
+        {
+          "value": 7,
+          "label": {
+            "en": "July",
+            "zh": "7月"
+          },
+          "terminate": false
+        },
+        {
+          "value": 8,
+          "label": {
+            "en": "August",
+            "zh": "8月"
+          },
+          "terminate": false
+        },
+        {
+          "value": 9,
+          "label": {
+            "en": "September",
+            "zh": "9月"
+          },
+          "terminate": false
+        },
+        {
+          "value": 10,
+          "label": {
+            "en": "October",
+            "zh": "10月"
+          },
+          "terminate": false
+        },
+        {
+          "value": 11,
+          "label": {
+            "en": "November",
+            "zh": "11月"
+          },
+          "terminate": false
+        },
+        {
+          "value": 12,
+          "label": {
+            "en": "December",
+            "zh": "12月"
+          },
+          "terminate": false
+        }
+      ],
+      "free_text_option_value": null
+    }
+  ]
+}
