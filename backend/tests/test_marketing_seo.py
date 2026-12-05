@@ -262,3 +262,23 @@ def test_live_post_seo_override_and_restore():
             headers=hdrs,
             timeout=10,
         )
+
+
+def test_marketing_pillar_knowledge_graph_citations_and_byline():
+    """Verify /learn/marketing carries faculty attribution, Wikipedia/Wikidata sameAs, and APA citations."""
+    r = requests.get(f"{BASE}/cms/posts/public/by-slug/marketing", timeout=10)
+    assert r.status_code == 200, r.text
+    post = r.json()
+    assert post.get("seo_title")
+    assert post.get("seo_description")
+    assert any("th.wikipedia.org" in u for u in (post.get("same_as") or []))
+    assert any("Q39809" in u for u in (post.get("same_as") or []))
+    assert len(post.get("citations") or []) >= 10
+    assert any(a.get("slug") == "intaka-piriyakul" for a in (post.get("authors") or []))
+    assert "## บรรณานุกรมและเอกสารอ้างอิง" in (post.get("body_md") or "")
+
+    sh = requests.get(f"{BASE}/share/learn/marketing", timeout=10)
+    assert sh.status_code == 200, sh.text
+    assert "Q39809" in sh.text
+    assert "sameAs" in sh.text
+    assert '"citation"' in sh.text

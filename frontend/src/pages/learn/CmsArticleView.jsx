@@ -104,6 +104,16 @@ const CmsArticleView = () => {
       description: post.seo_description || post.excerpt || '',
       image: coverAbs,
       ...(Array.isArray(post.seo_keywords) && post.seo_keywords.length ? { keywords: post.seo_keywords } : {}),
+      inLanguage: 'th',
+      ...(Array.isArray(post.same_as) && post.same_as.length ? {
+        about: {
+          '@type': 'Thing',
+          name: post.slug === 'marketing' ? 'การตลาด' : post.title,
+          ...(post.title_en ? { alternateName: post.title_en } : {}),
+          sameAs: post.same_as,
+        },
+      } : {}),
+      ...(Array.isArray(post.citations) && post.citations.length ? { citation: post.citations } : {}),
       author: (post.authors || []).length
         ? post.authors.map(a => ({
             '@type': 'Person',
@@ -373,6 +383,57 @@ const CmsArticleView = () => {
           </ReactMarkdown>
         </article>
       </section>
+
+      {/* Academic Citation & Knowledge Graph Entity Binding Card */}
+      {(post.slug === 'marketing' || (post.same_as || []).length > 0 || (post.citations || []).length > 0) && (() => {
+        const yearStr = (post.published_at || new Date().toISOString()).slice(0, 4);
+        const authorTxt = (post.authors || []).length
+          ? post.authors.map((a) => a.display_name_th || a.name_th).join(', ')
+          : 'สาขาวิชาการตลาด คณะบริหารธุรกิจเพื่อสังคม มหาวิทยาลัยศรีนครินทรวิโรฒ';
+        const canonUrl = typeof window !== 'undefined' ? `${window.location.origin}/learn/${post.slug}` : `https://swumkt.org/learn/${post.slug}`;
+        const apaCitation = `${authorTxt}. (${yearStr}). ${post.title}. SWU MKT · คณะบริหารธุรกิจเพื่อสังคม มหาวิทยาลัยศรีนครินทรวิโรฒ. ${canonUrl}`;
+        const sameAsLabel = (u) => {
+          if (u.includes('th.wikipedia.org')) return 'วิกิพีเดียภาษาไทย: การตลาด';
+          if (u.includes('en.wikipedia.org')) return 'Wikipedia: Marketing';
+          if (u.includes('wikidata.org')) return 'Wikidata (Q39809)';
+          return u;
+        };
+        return (
+          <section className="swu-container" style={{ padding: '0 24px 36px', maxWidth: 760 }} data-testid="article-academic-cite">
+            <div style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: 14, padding: '20px 22px', display: 'grid', gap: 14 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <div style={{ fontFamily: 'var(--mono)', fontSize: 11.5, fontWeight: 700, letterSpacing: '0.08em', color: '#1E3A8A' }}>
+                  ● ACADEMIC CITATION &amp; KNOWLEDGE GRAPH
+                </div>
+                <button
+                  type="button"
+                  data-testid="article-copy-apa"
+                  onClick={() => copyToClipboard(apaCitation, { successMessage: 'คัดลอกรูปแบบอ้างอิง APA แล้ว' })}
+                  className="btn-pill btn-pill--ghost"
+                  style={{ padding: '5px 14px', fontSize: 12.5, borderColor: '#94A3B8' }}
+                >
+                  คัดลอกอ้างอิง APA
+                </button>
+              </div>
+              <div style={{ fontSize: 13.5, lineHeight: 1.65, color: '#334155', background: '#fff', border: '1px solid #E2E8F0', borderRadius: 10, padding: '12px 14px', overflowWrap: 'anywhere' }}>
+                <strong style={{ display: 'block', fontSize: 12, color: '#64748B', marginBottom: 4 }}>วิธีอ้างอิงบทความนี้ (APA Style):</strong>
+                {apaCitation}
+              </div>
+              {Array.isArray(post.same_as) && post.same_as.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: '#475569' }}>เชื่อมโยงสารานุกรมสากล (sameAs):</span>
+                  {post.same_as.map((u) => (
+                    <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="chip"
+                       style={{ fontSize: 12, textDecoration: 'none', color: '#1D4ED8', background: '#EFF6FF', borderColor: '#BFDBFE' }}>
+                      {sameAsLabel(u)} ↗
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Self-Selling Conversion Box (for organic SEO & video visitors) */}
       <section className="swu-container" style={{ padding: '0 24px 56px', maxWidth: 760 }} data-testid="article-self-sell-cta">

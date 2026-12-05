@@ -256,6 +256,15 @@ def _article_ld(post: dict, canonical: str, image: str, origin: str) -> dict:
     }
     if post.get("seo_keywords"):
         data["keywords"] = post["seo_keywords"]
+    if post.get("same_as"):
+        data["about"] = {
+            "@type": "Thing",
+            "name": "การตลาด" if post.get("slug") == "marketing" else (post.get("title") or ""),
+            **({"alternateName": post["title_en"]} if post.get("title_en") else {}),
+            "sameAs": list(post["same_as"]),
+        }
+    if post.get("citations"):
+        data["citation"] = list(post["citations"])
     for src, dst in (("published_at", "datePublished"), ("updated_at", "dateModified")):
         if post.get(src):
             data[dst] = str(post[src])

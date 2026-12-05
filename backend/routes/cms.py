@@ -58,6 +58,8 @@ class CmsPostCreate(BaseModel):
     seo_title: Optional[str] = None
     seo_description: Optional[str] = None
     seo_keywords: Optional[List[str]] = None
+    same_as: Optional[List[str]] = None
+    citations: Optional[List[str]] = None
     tags: Optional[List[str]] = []
     source_refs: Optional[List[SourceRef]] = []
     generation_meta: Optional[Dict[str, Any]] = None
@@ -90,6 +92,8 @@ class CmsPostUpdate(BaseModel):
     seo_title: Optional[str] = None
     seo_description: Optional[str] = None
     seo_keywords: Optional[List[str]] = None
+    same_as: Optional[List[str]] = None
+    citations: Optional[List[str]] = None
     tags: Optional[List[str]] = None
     source_refs: Optional[List[SourceRef]] = None
     status: Optional[Literal["draft", "published"]] = None
@@ -1513,16 +1517,50 @@ async def seed_marketing_hub_posts(db, data_path: Optional[Path] = None) -> Dict
     items = raw if isinstance(raw, list) else raw.get("posts") or []
     now = datetime.now(timezone.utc).isoformat()
     inserted, updated, skipped = 0, 0, 0
+
+    # Resolve any optional author_faculty_slugs -> published faculty ids cleanly
+    faculty_slug_map: Dict[str, str] = {}
+    faculty_coll = getattr(db, "faculty", None)
+    want_fac_slugs = sorted({
+        s for item in items for s in (item.get("author_faculty_slugs") or []) if s
+    })
+    if faculty_coll is not None and want_fac_slugs:
+        async for fdoc in faculty_coll.find(
+            {"slug": {"$in": want_fac_slugs}, "status": "published", "deleted_at": {"$exists": False}},
+            {"_id": 0, "id": 1, "slug": 1},
+        ):
+            if fdoc.get("slug") and fdoc.get("id"):
+                faculty_slug_map[fdoc["slug"]] = fdoc["id"]
+
     for item in items:
         slug = (item.get("slug") or "").strip()
         if not slug:
             continue
+        fac_ids = [
+            faculty_slug_map[s]
+            for s in (item.get("author_faculty_slugs") or [])
+            if s in faculty_slug_map
+        ]
         existing = await db.cms_posts.find_one({"slug": slug, "deleted_at": {"$exists": False}}, {"_id": 0})
         if existing:
             patch: Dict[str, Any] = {}
-            for k in ("track", "related_tool", "video_duration"):
+            for k in ("track", "related_tool", "video_duration", "seo_title", "seo_description", "seo_keywords", "same_as", "citations"):
                 if item.get(k) and not existing.get(k):
                     patch[k] = item[k]
+            if fac_ids and not existing.get("author_faculty_ids"):
+                patch["author_faculty_ids"] = fac_ids
+            if (
+                existing.get("author_id") == "system-seed"
+                and "## บรรณานุกรมและเอกสารอ้างอิง" in (item.get("body_md") or "")
+                and "## บรรณานุกรมและเอกสารอ้างอิง" not in (existing.get("body_md") or "")
+            ):
+                patch["body_md"] = item["body_md"]
+                if item.get("excerpt"):
+                    patch["excerpt"] = item["excerpt"]
+                if item.get("read_min"):
+                    patch["read_min"] = int(item["read_min"])
+                if item.get("tags"):
+                    patch["tags"] = item["tags"]
             if patch:
                 patch["updated_at"] = now
                 await db.cms_posts.update_one({"id": existing["id"]}, {"$set": patch})
@@ -1546,6 +1584,11 @@ async def seed_marketing_hub_posts(db, data_path: Optional[Path] = None) -> Dict
             "video_url": (item.get("video_url") or "").strip() or None,
             "video_duration": (item.get("video_duration") or "").strip() or None,
             "related_tool": (item.get("related_tool") or "").strip() or None,
+            "seo_title": (item.get("seo_title") or "").strip() or None,
+            "seo_description": (item.get("seo_description") or "").strip() or None,
+            "seo_keywords": item.get("seo_keywords") or None,
+            "same_as": item.get("same_as") or [],
+            "citations": item.get("citations") or [],
             "tags": item.get("tags") or [],
             "source_refs": [],
             "media": item.get("media") or [],
@@ -1557,7 +1600,7 @@ async def seed_marketing_hub_posts(db, data_path: Optional[Path] = None) -> Dict
             "status": "published",
             "author_id": "system-seed",
             "author_name": item.get("author_name") or "SWU Marketing Research Lab",
-            "author_faculty_ids": [],
+            "author_faculty_ids": fac_ids,
             "published_at": item.get("published_at") or now,
             "created_at": now,
             "updated_at": now,
