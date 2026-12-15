@@ -738,6 +738,8 @@ a { color: inherit; text-decoration: none; }
 .btn-pill--blue:hover { background: #2b7cbd; transform: translateY(-1px); }
 .btn-pill--dark { background: var(--ink); color: #fff; }
 .btn-pill--dark:hover { background: #000; transform: translateY(-1px); }
+.btn-pill--primary { background: #D91E2A; color: #fff; }
+.btn-pill--primary:hover { background: #B91C1C; transform: translateY(-1px); }
 .btn-pill--ghost { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
 .btn-pill--ghost:hover { background: var(--ink); color: #fff; }
 

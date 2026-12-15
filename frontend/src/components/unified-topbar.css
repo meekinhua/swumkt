@@ -108,6 +108,40 @@
   background: var(--utb-bg-hover);
   border-color: var(--utb-line);
 }
+/* Featured YouTube @น่าทำไหม pill on Topbar */
+.utb-link.utb-link--ntm {
+  padding: 5px 12px 5px 6px;
+  background: linear-gradient(135deg, #1A1714 0%, #0E0D0C 100%);
+  color: #FFFFFF;
+  border: 1.5px solid #FACC15;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(250, 204, 21, 0.24);
+}
+.utb-link.utb-link--ntm:hover {
+  background: #231E17;
+  color: #FFFFFF;
+  border-color: #FDE047;
+  box-shadow: 0 4px 14px rgba(250, 204, 21, 0.36);
+  transform: translateY(-1px);
+}
+.utb-link.utb-link--ntm.is-active {
+  background: #0E0D0C;
+  color: #FFFFFF;
+  border-color: #FACC15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.32), 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+.utb-ntm-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid #FACC15;
+  flex-shrink: 0;
+  display: block;
+}
+.utb-ntm-yellow {
+  color: #FACC15;
+}
 .utb-dd-trigger.is-open {
   background: var(--utb-bg-hover);
 }
@@ -406,6 +440,28 @@
 }
 .utb-mobile-link.is-active { font-weight: 700; color: var(--utb-accent); }
 .utb-mobile-link.utb-mobile-link--danger { color: var(--utb-accent); }
+.utb-mobile-link.utb-mobile-link--ntm {
+  margin: 4px 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #1A1714 0%, #0E0D0C 100%);
+  color: #FFFFFF;
+  border: 1.5px solid #FACC15;
+  font-weight: 700;
+}
+.utb-mobile-link.utb-mobile-link--ntm.is-active {
+  color: #FFFFFF;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.28);
+}
+.utb-mobile-ntm-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.utb-mobile-ntm-hint {
+  color: #FACC15;
+  font-weight: 700;
+}
 .utb-mobile-hint {
   font-family: var(--utb-mono);
   font-size: 10px;
@@ -430,6 +486,7 @@
   /* nine nav items + tools menu: tighten so the right cluster never leaves the viewport */
   .utb-inner { gap: 12px; padding-left: 20px; padding-right: 20px; }
   .utb-link, .utb-dd-trigger { padding: 8px 8px; }
+  .utb-link.utb-link--ntm { padding: 5px 10px 5px 6px; }
   .utb-logo-sub { display: none; }
   .utb-avatar-label .utb-avatar-name { display: none; }
 }

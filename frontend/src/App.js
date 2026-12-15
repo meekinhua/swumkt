@@ -93,6 +93,10 @@ const AlumniFeedPage = lazy(() => import('@/pages/alumni/AlumniFeedPage'));
 const AlumniJobsPage = lazy(() => import('@/pages/alumni/AlumniJobsPage'));
 
 // Dorm — หาห้อง·หาเมท มศว (roommate + room board)
+const RedirectToNatummai = () => {
+  const { search, hash } = useLocation();
+  return <Navigate to={`/natummai${search}${hash}`} replace />;
+};
 const DormShell = lazy(() => import('@/pages/dorm/DormLayout').then((m) => ({ default: m.DormShell })));
 const DormHomePage = lazy(() => import('@/pages/dorm/DormHomePage'));
 const DormRoomsPage = lazy(() => import('@/pages/dorm/DormRoomsPage'));
@@ -641,9 +645,13 @@ function App() {
             {/* Brand Image Monitor (Secondary Data) — public */}
             <Route path="/brand-monitor" element={<BrandMonitorPage />} />
             <Route path="/market-research/brand-monitor" element={<Navigate to="/brand-monitor" replace />} />
-            {/* Career-Transition & Layoff Portal ("สมมุติว่าโดน layoff") — public */}
-            <Route path="/if-layoff" element={<LayoffPortalPage />} />
-            <Route path="/layoff" element={<Navigate to="/if-layoff" replace />} />
+            {/* Career & Business Reality Check Portal ("น่าทำไหม" × SWU MKT) — public */}
+            <Route path="/natummai" element={<LayoffPortalPage />} />
+            <Route path="/nathammai" element={<RedirectToNatummai />} />
+            <Route path="/natammai" element={<RedirectToNatummai />} />
+            <Route path="/if-layoff" element={<RedirectToNatummai />} />
+            <Route path="/na-tham-mai" element={<RedirectToNatummai />} />
+            <Route path="/layoff" element={<RedirectToNatummai />} />
             {/* Brand Equity Module */}
             <Route
               path="/brand-equity"

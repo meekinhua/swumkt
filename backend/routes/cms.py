@@ -1495,10 +1495,10 @@ DEFAULT_SEO_PAGES: Dict[str, Dict[str, str]] = {
         "description": "เปรียบเทียบภาพลักษณ์แบรนด์ไทย 36 หมวดธุรกิจ 269 แบรนด์ (อ้างอิง Thailand Social Awards + Major Players) จาก 8 แหล่งข้อมูลสาธารณะ: Google/Bing News, Pantip, Global Press, App Store TH, Google/YouTube Suggest, Wikipedia และความจำวิกฤต 12 เดือน",
     },
     "if_layoff": {
-        "path": "/if-layoff",
-        "eyebrow": "CAREER PIVOT · IF LAYOFF",
-        "title": "สมมุติว่าโดน layoff · พอร์ทัลเตรียมแผนสำรอง เปลี่ยนอาชีพ & เริ่มธุรกิจ | SWU MKT",
-        "description": "เตรียมพร้อมเปลี่ยนอาชีพ คำนวณเงินสำรองและค่าชดเชย รวมคู่มือเอาตัวรอด 90 วัน เริ่มงานอิสระ ทดสอบตลาดก่อนลงทุน และบริการที่ปรึกษาธุรกิจจากสาขาการตลาด มศว",
+        "path": "/natummai",
+        "eyebrow": "YOUTUBE @น่าทำไหม × SWU MKT",
+        "title": "น่าทำไหม · แกะทีละอาชีพด้วยตัวเลขจริง (YouTube @น่าทำไหม) × SWU MKT",
+        "description": "ดูคลิปแกะ 16 อาชีพและธุรกิจยอดฮิตด้วยตัวเลขจริงจากช่อง YouTube @น่าทำไหม พร้อมคำนวณเงินทุน Runway 90 วัน คู่มือเปลี่ยนอาชีพ และเครื่องมือวิจัยตลาดฟรีจากสาขาการตลาด มศว",
     },
     "announcements": {
         "path": "/announcements",

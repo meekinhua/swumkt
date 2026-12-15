@@ -1,4 +1,4 @@
-"""Tests for Layoff & Career-Transition Portal ("สมมุติว่าโดน layoff")."""
+"""Tests for Career & Business Reality Check Portal ("น่าทำไหม" × SWU MKT)."""
 import asyncio
 import json
 import os
@@ -46,6 +46,7 @@ class _FakeColl:
 class _FakeDB:
     def __init__(self):
         self.cms_posts = _FakeColl()
+        self.na_tham_mai_episodes = _FakeColl()
 
 
 def _admin_headers():
@@ -73,12 +74,14 @@ def test_layoff_portal_api_keys_and_live_lead_service_roundtrip():
 
     cfg = requests.get(f"{BASE}/layoff-portal/config", timeout=10)
     assert cfg.status_code == 200
-    assert cfg.json()["portal_name"] == "สมมุติว่าโดน layoff"
+    assert cfg.json()["portal_name"] == "น่าทำไหม"
     assert len(cfg.json()["services"]) >= 4
 
     cnt = requests.get(f"{BASE}/layoff-portal/content", timeout=10)
     assert cnt.status_code == 200
     assert len(cnt.json()["articles"]) >= 4
+    assert cnt.json().get("youtube_channel", {}).get("handle") == "@น่าทำไหม"
+    assert len(cnt.json().get("episodes", [])) >= 16
 
     # Missing contact channel fails with 422
     bad = requests.post(f"{BASE}/layoff-portal/leads", json={"name": "No Contact"}, timeout=10)
@@ -146,3 +149,38 @@ def test_sitectl_layoff_cli_smoke():
     script = str(BACKEND_DIR / "scripts" / "sitectl.py")
     res = subprocess.run([sys.executable, script, "layoff", "--help"], capture_output=True, text=True, timeout=15)
     assert res.returncode == 0, res.stderr
+
+
+def test_na_tham_mai_episode_extractor_classifier_and_seed():
+    assert LP._extract_youtube_id("https://www.youtube.com/watch?v=SZaN3d9UfpU&t=10s") == "SZaN3d9UfpU"
+    assert LP._extract_youtube_id("https://youtu.be/8PvRP9xz9iM") == "8PvRP9xz9iM"
+    assert LP._extract_youtube_id("https://www.youtube.com/shorts/lJoJOoWKeDc") == "lJoJOoWKeDc"
+    assert LP._extract_youtube_id("kg4f7xce9p8") == "kg4f7xce9p8"
+    assert LP._extract_youtube_id("https://example.com/SZaN3d9UfpU") is None
+    assert LP._extract_youtube_id("not-valid") is None
+
+    cafe = LP._infer_episode_metadata("เปิดร้านกาแฟ คาเฟ่เล็ก ๆ ใช้ทุนเท่าไหร่ | น่าทำไหม", "ขายแก้วละ 65 บาท", "TEST0000001")
+    assert cafe["category"] == "อาหารและเครื่องดื่ม"
+    assert cafe["brand_monitor_industry"] == "cafe-dessert"
+    assert cafe["preset"]["capex"] > 0
+
+    dorm = LP._infer_episode_metadata("ปล่อยเช่าห้องเช่า หอพัก น่าทำไหม", "", "TEST0000002")
+    assert dorm["category"] == "อสังหาและที่พัก"
+    assert dorm["related_path"] == "/dorm"
+
+    rider = LP._infer_episode_metadata("วิ่งไรเดอร์ส่งอาหาร วันละกี่บาท", "", "TEST0000003")
+    assert rider["category"] == "ออนไลน์และไรเดอร์"
+    assert rider["brand_monitor_industry"] == "delivery"
+
+    db = _FakeDB()
+    async def _find_one_ep(q, proj=None):
+        for d in db.na_tham_mai_episodes.docs:
+            if q.get("video_id") and d.get("video_id") != q["video_id"]:
+                continue
+            return dict(d)
+        return None
+    db.na_tham_mai_episodes.find_one = _find_one_ep
+    s1 = asyncio.run(LP.seed_na_tham_mai_episodes(db))
+    assert s1 == {"inserted": 16, "skipped": 0}
+    s2 = asyncio.run(LP.seed_na_tham_mai_episodes(db))
+    assert s2 == {"inserted": 0, "skipped": 16}

@@ -18,6 +18,7 @@ import { useSiteText } from '@/hooks/useSiteText';
 import { useAuth } from '@/context/AuthContext';
 import { SWU_LOGO_URL } from '@/pages/brand-equity/be-components';
 import BrandAssociationMap, { ASSOC_CAT_META, getBrandAssociationNodes } from './BrandAssociationMap';
+import { NA_THAM_MAI_EPISODES } from '@/pages/layoff/naThamMaiEpisodes';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -65,6 +66,17 @@ const BrandMonitorPage = () => {
   const isAdmin = !!user && String(user.role || '').toLowerCase() === 'admin';
   const [searchParams, setSearchParams] = useSearchParams();
   const urlIndustry = searchParams.get('industry') || '';
+  const fromNtm = searchParams.get('from') === 'na-tham-mai';
+  const fromEpId = searchParams.get('ep') || '';
+  const fromEpTitle = (searchParams.get('title') || '').trim();
+  const matchedNtmEp = useMemo(() => {
+    if (!fromNtm) return null;
+    if (!fromEpId) return NA_THAM_MAI_EPISODES[0];
+    return (
+      NA_THAM_MAI_EPISODES.find((e) => e.video_id === fromEpId)
+      || { video_id: fromEpId, short_title: fromEpTitle || 'ตอนใหม่จากช่อง @น่าทำไหม' }
+    );
+  }, [fromNtm, fromEpId, fromEpTitle]);
 
   const [industries, setIndustries] = useState([]);
   const [groups, setGroups] = useState([]);
@@ -511,6 +523,44 @@ const BrandMonitorPage = () => {
       <Topbar active="tools" />
 
       <main id="main" style={{ flex: 1 }}>
+        {matchedNtmEp && (
+          <section
+            data-testid="bm-ntm-context-bar"
+            style={{ background: '#0E0D0C', color: '#FAFAF9', borderBottom: '2px solid #FACC15', padding: '12px 0' }}
+          >
+            <div className="swu-container" style={{ padding: '0 24px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                <img
+                  src="/images/na-tham-mai/avatar.jpg"
+                  alt="ช่อง น่าทำไหม"
+                  style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', border: '2px solid #FACC15', flexShrink: 0 }}
+                />
+                <div style={{ fontSize: 13, lineHeight: 1.4, minWidth: 0 }}>
+                  <span style={{ color: '#FACC15', fontWeight: 700 }}>กำลังส่องตลาดคู่แข่งจากคลิป @น่าทำไหม:</span>{' '}
+                  <span>{matchedNtmEp.short_title || matchedNtmEp.title}</span>
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <Link
+                  to={`/natummai?ep=${encodeURIComponent(matchedNtmEp.video_id)}`}
+                  data-testid="bm-ntm-back-link"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, background: '#FACC15', color: '#12100E', fontSize: 12, fontWeight: 700, textDecoration: 'none' }}
+                >
+                  ← กลับไปดูคลิป & คำนวณจุดคุ้มทุน
+                </Link>
+                <a
+                  href={`https://www.youtube.com/watch?v=${matchedNtmEp.video_id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, background: '#DC2626', color: '#FFFFFF', fontSize: 12, fontWeight: 700, textDecoration: 'none' }}
+                >
+                  <Youtube size={13} /> ดูคลิปบน YouTube ↗
+                </a>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* HERO HEADER */}
         <section style={{ background: '#FFFFFF', borderBottom: '1px solid var(--rule)', padding: '40px 0 28px' }}>
           <div className="swu-container" style={{ padding: '0 24px' }}>

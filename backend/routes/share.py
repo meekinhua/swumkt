@@ -404,7 +404,7 @@ def get_share_routes(db, brand_aggregate_helper=None):
         ("/about/swu-marketing", "monthly", "0.8"),
         ("/brand-equity", "monthly", "0.7"),
         ("/brand-monitor", "daily", "0.95"),
-        ("/if-layoff", "weekly", "0.85"),
+        ("/natummai", "weekly", "0.85"),
     ]
 
     def _xml_escape(v: str) -> str:
@@ -886,6 +886,8 @@ def get_share_routes(db, brand_aggregate_helper=None):
 
     @share_router.get("/page/{page_key}", response_class=HTMLResponse)
     async def share_page(page_key: str, request: Request):
+        if page_key == "natummai":
+            page_key = "if_layoff"
         if page_key not in ("home", "learn", "videos", "showcase", "brand_monitor", "if_layoff", "announcements", "alumni"):
             raise HTTPException(404, "Unknown share page")
         origin = _request_origin(request)

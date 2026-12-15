@@ -45,7 +45,8 @@ export const Footer = () => (
             <li><Link to="/people">Faculty · คณาจารย์</Link></li>
             <li><Link to="/publications">Publications</Link></li>
             <li><Link to="/announcements">ประชาสัมพันธ์</Link></li>
-            <li><Link to="/if-layoff">สมมุติว่าโดน layoff</Link></li>
+            <li><Link to="/natummai">น่าทำไหม · แกะอาชีพด้วยตัวเลขจริง</Link></li>
+            <li><a href="https://www.youtube.com/@น่าทำไหม" target="_blank" rel="noopener noreferrer">YouTube @น่าทำไหม ↗</a></li>
             <li><Link to="/alumni">Alumni · ศิษย์เก่า</Link></li>
             <li><Link to="/about/swu-marketing">About SWU MKT</Link></li>
           </ul>

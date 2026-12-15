@@ -31,7 +31,7 @@ const PUBLIC_LINKS = [
   { key: 'people',        to: '/people',        label: 'คณาจารย์' },
   { key: 'announcements', to: '/announcements', label: 'ประชาสัมพันธ์' },
   { key: 'showcase',      to: '/showcase',      label: 'Showcase' },
-  { key: 'layoff',        to: '/if-layoff',     label: 'สมมุติว่าโดน layoff' },
+  { key: 'layoff',        to: '/natummai',      label: 'น่าทำไหม' },
   { key: 'alumni',        to: '/alumni',        label: 'ศิษย์เก่า' },
 ];
 
@@ -39,7 +39,7 @@ const PUBLIC_LINKS = [
 const PATH_SECTIONS = [
   ['/learn', 'learn'], ['/people', 'people'], ['/publications', 'people'],
   ['/announcements', 'announcements'], ['/showcase', 'showcase'], ['/alumni', 'alumni'],
-  ['/if-layoff', 'layoff'], ['/layoff', 'layoff'],
+  ['/natummai', 'layoff'], ['/nathammai', 'layoff'], ['/natammai', 'layoff'], ['/if-layoff', 'layoff'], ['/layoff', 'layoff'], ['/na-tham-mai', 'layoff'],
   ['/brand-monitor', 'tools'],
   ['/market-research', 'tools'], ['/brand-equity', 'tools'], ['/surveys', 'tools'],
   ['/research/conjoint', 'tools'], ['/conjoint', 'tools'],
@@ -260,10 +260,15 @@ const UnifiedTopbar = ({ active = '', subtitle = '', publicMode = false }) => {
           {PUBLIC_LINKS.map(l => (
             <Link key={l.key}
                   to={l.to}
-                  className={`utb-link ${current === l.key ? 'is-active' : ''}`}
+                  className={`utb-link ${l.key === 'layoff' ? 'utb-link--ntm' : ''} ${current === l.key ? 'is-active' : ''}`}
                   aria-current={current === l.key ? 'page' : undefined}
                   data-testid={`utb-nav-${l.key}`}>
-              {l.label}
+              {l.key === 'layoff' ? (
+                <>
+                  <img src="/images/na-tham-mai/avatar.jpg" alt="" className="utb-ntm-avatar" aria-hidden="true" />
+                  <span>น่าทำ<span className="utb-ntm-yellow">ไหม</span></span>
+                </>
+              ) : l.label}
             </Link>
           ))}
 
@@ -369,10 +374,18 @@ const UnifiedTopbar = ({ active = '', subtitle = '', publicMode = false }) => {
             <div className="utb-mobile-label">หน้าหลัก</div>
             {PUBLIC_LINKS.map(l => (
               <Link key={l.key} to={l.to}
-                    className={`utb-mobile-link ${current === l.key ? 'is-active' : ''}`}
+                    className={`utb-mobile-link ${l.key === 'layoff' ? 'utb-mobile-link--ntm' : ''} ${current === l.key ? 'is-active' : ''}`}
                     aria-current={current === l.key ? 'page' : undefined}
                     data-testid={`utb-mobile-${l.key}`}>
-                {l.label}
+                {l.key === 'layoff' ? (
+                  <>
+                    <span className="utb-mobile-ntm-brand">
+                      <img src="/images/na-tham-mai/avatar.jpg" alt="" className="utb-ntm-avatar" aria-hidden="true" />
+                      <span>น่าทำ<span className="utb-ntm-yellow">ไหม</span></span>
+                    </span>
+                    <span className="utb-mobile-hint utb-mobile-ntm-hint">YouTube @น่าทำไหม</span>
+                  </>
+                ) : l.label}
               </Link>
             ))}
           </div>

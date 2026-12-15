@@ -8508,7 +8508,7 @@ from routes.brand_monitor import (
 api_router.include_router(get_brand_monitor_routes(db, get_current_user, get_current_user_optional))
 
 # ============ LAYOFF & CAREER-TRANSITION PORTAL ("สมมุติว่าโดน layoff") ============
-from routes.layoff_portal import get_layoff_portal_routes, seed_layoff_portal_posts
+from routes.layoff_portal import get_layoff_portal_routes, seed_layoff_portal_posts, seed_na_tham_mai_episodes
 
 api_router.include_router(get_layoff_portal_routes(db, get_current_user, get_current_user_optional))
 
@@ -8767,6 +8767,9 @@ async def startup_db_client():
         lo_res = await seed_layoff_portal_posts(db)
         if lo_res.get("inserted") or lo_res.get("updated"):
             logging.info(f"[LAYOFF-PORTAL] Seeded starter articles: {lo_res}")
+        ep_res = await seed_na_tham_mai_episodes(db)
+        if ep_res.get("inserted"):
+            logging.info(f"[LAYOFF-PORTAL] Seeded @น่าทำไหม baseline episodes: {ep_res}")
     except Exception as e:
         logging.warning(f"[LAYOFF-PORTAL] Skipped startup seed: {e}")
 
