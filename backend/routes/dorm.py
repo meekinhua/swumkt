@@ -3565,7 +3565,7 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
             base_path = (cobj.get("base_path") or "/dorm").rstrip("/")
             buildings, listings = await asyncio.gather(
                 db.dorm_buildings.find(cf, {"_id": 0, "slug": 1, "zone": 1}).to_list(1000),
-                db.dorm_listings.find({**_active_listing_q(), **cf}, {"_id": 0, "id": 1, "zone": 1, "renewed_at": 1, "created_at": 1}).to_list(3000),
+                db.dorm_listings.find({**_active_listing_q(), **cf}, {"_id": 0, "id": 1, "zone": 1, "external": 1, "renewed_at": 1, "created_at": 1}).to_list(3000),
             )
             urls = [
                 (f"{origin}{base_path}", None, "daily", "1.0"),
@@ -3581,8 +3581,12 @@ def get_dorm_routes(db, get_current_user, get_current_user_optional):
             for b in sorted(buildings, key=lambda item: item.get("slug") or ""):
                 if b.get("slug"):
                     urls.append((f"{origin}{base_path}/buildings/{b['slug']}", None, "weekly", "0.85"))
+            # Scraped external rooms (`x...`) churn rapidly into expired `noindex`
+            # soft-410 cards; keep only buildings, zone landings, and student-posted
+            # listings in `/api/dorm/sitemap.xml` to avoid GSC noindex sitemap warnings
+            # and preserve crawl budget.
             for x in listings:
-                if x.get("id"):
+                if x.get("id") and not x.get("external"):
                     lm = (x.get("renewed_at") or x.get("created_at") or "")[:10] or None
                     urls.append((f"{origin}{base_path}/rooms/{x['id']}", lm, "daily", "0.7"))
 

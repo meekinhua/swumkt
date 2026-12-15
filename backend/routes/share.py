@@ -447,19 +447,15 @@ def get_share_routes(db, brand_aggregate_helper=None):
                 changefreq="weekly" if is_pillar else "monthly",
                 priority="0.95" if is_pillar else "0.8"))
 
-        # Published showcases. This first shipped filtering on `showcase: True`
-        # — a field neither collection has — and with paths no route serves,
-        # so not one showcase ever reached the sitemap. The flags and paths
-        # below are the ones the app actually uses: brand_equity.py's public
-        # filter and the routes UnifiedShowcasePage navigates to.
+        # Published showcases. Public `/conjoint/results/{uuid}` pages are
+        # intentionally omitted from the XML sitemap to preserve crawl budget for
+        # evergreen marketing articles, `/natummai`, faculty profiles, and
+        # Brand Equity showcases.
         showcase_sources = (
             (db.brand_studies,
              {"is_public_showcase": True, "deleted_at": {"$exists": False},
               "share_token": {"$nin": [None, ""]}},
              lambda it: f"/showcase/{it['share_token']}"),
-            (db.conjoint_studies,
-             {"is_public_result": True, "deleted_at": {"$exists": False}},
-             lambda it: f"/conjoint/results/{it['id']}"),
         )
         for coll, query, path_for in showcase_sources:
             try:
