@@ -9,7 +9,7 @@ import {
 import {
   Topbar, Footer, Eyebrow, BrandLogo, ScoreRing, gradientForBrand
 } from './swumkt/SwumktComponents';
-import useDocumentMeta from '@/hooks/useDocumentMeta';
+import useDocumentMeta, { CANONICAL_ORIGIN } from '@/hooks/useDocumentMeta';
 import { getBrandHealthTier, getWeakestDimension } from '@/lib/brandHealthVerdict';
 import { SWU_LOGO_URL } from './brand-equity/be-components';
 import SlideMedia from '../components/SlideMedia';
@@ -184,10 +184,10 @@ const HomePage = () => {
 
   const head = HEADLINES[headIdx] || HEADLINES[0];
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://swumkt.org';
+  const origin = CANONICAL_ORIGIN;
   const url = `${origin}/`;
-  const seoTitle = t('seo.home.title', 'การตลาด (Marketing) · วิชาการ ผู้ประกอบการ & วิดีโอสอน | SWU MKT');
-  const seoDesc = t('seo.home.description', 'ศูนย์ความรู้การตลาด มศว ครบทั้งหลักวิชาการ (STP, 4Ps, Brand Equity, Conjoint Analysis) การตลาดภาคปฏิบัติสำหรับผู้ประกอบการ SME วิดีโอสอนฟรี และเครื่องมือวิจัยตลาดให้ทดลองใช้จริง');
+  const seoTitle = t('seo.home.title', 'SWU MKT · สาขาการตลาด มหาวิทยาลัยศรีนครินทรวิโรฒ | ศูนย์วิจัยและเครื่องมือการตลาด');
+  const seoDesc = t('seo.home.description', 'แพลตฟอร์มวิชาการและเครื่องมือวิจัยตลาดจากสาขาการตลาด คณะบริหารธุรกิจเพื่อสังคม มศว — Brand Health Check, Brand Image Monitor, Conjoint Analysis, ผลงานวิจัยอาจารย์ และคลังความรู้การตลาด');
   const seoImg = t('seo.home.ogImage', SWU_LOGO_URL);
   useDocumentMeta({
     title: seoTitle,
@@ -200,8 +200,8 @@ const HomePage = () => {
       '@graph': [
         {
           '@type': 'WebSite',
-          name: t('seo.site.siteName', 'การตลาด มศว · SWU MKT Marketing Platform'),
-          alternateName: ['SWU MKT', 'ศูนย์ความรู้การตลาด มศว'],
+          name: t('seo.site.siteName', 'สาขาการตลาด มศว · SWU MKT Marketing Research Platform'),
+          alternateName: ['SWU MKT', 'สาขาการตลาด มศว'],
           url,
         },
         {
@@ -209,14 +209,6 @@ const HomePage = () => {
           name: t('seo.site.orgName', 'สาขาการตลาด มหาวิทยาลัยศรีนครินทรวิโรฒ'),
           alternateName: t('seo.site.orgNameEn', 'Department of Marketing, Srinakharinwirot University'),
           url: origin,
-        },
-        {
-          '@type': 'FAQPage',
-          mainEntity: faqItems.map((item) => ({
-            '@type': 'Question',
-            name: item.q,
-            acceptedAnswer: { '@type': 'Answer', text: item.a },
-          })),
         },
       ],
     },
@@ -313,8 +305,22 @@ const HomePage = () => {
 
             {/* Left — typography */}
             <div className="fade-up fade-up-2">
+              <h1
+                data-testid="home-brand-h1"
+                style={{
+                  fontFamily: 'IBM Plex Mono, monospace',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  color: 'var(--ink-2)',
+                  margin: '0 0 12px',
+                }}
+              >
+                SWU MKT · สาขาการตลาด มหาวิทยาลัยศรีนครินทรวิโรฒ
+              </h1>
               <HeroClickable href={head.ctaUrl} testid="hero-cta-wrap">
-                <h1 className="h-display rotator-shell"
+                <h2 className="h-display rotator-shell"
                     data-testid="hero-h1"
                     style={{ fontSize: 'clamp(48px, 7vw, 96px)', minHeight: '3.4em' }}>
                   <span key={`h-${headIdx}`} className="rotate-in rotate-stack">
@@ -330,7 +336,7 @@ const HomePage = () => {
                     ))}
                     <span>.</span>
                   </span>
-                </h1>
+                </h2>
                 <p key={`l-${headIdx}`} className="lede rotate-in-slow"
                    data-testid="hero-lede"
                    style={{ marginTop: 32, maxWidth: '46ch', minHeight: '5.2em' }}>

@@ -79,7 +79,7 @@ def _strip_md(text: str) -> str:
 
 
 def _request_origin(request: Request) -> str:
-    """Best-effort origin (scheme://host) honoring proxies."""
+    """Best-effort origin (scheme://host) honoring proxies, normalizing canonical swumkt.org."""
     proto = (
         request.headers.get("x-forwarded-proto")
         or request.headers.get("x-forwarded-protocol")
@@ -91,6 +91,9 @@ def _request_origin(request: Request) -> str:
         or request.headers.get("host")
         or request.url.netloc
     ).split(",")[0].strip()
+    host_no_port = host.lower().split(":")[0]
+    if host_no_port in ("swumkt.org", "www.swumkt.org"):
+        return "https://swumkt.org"
     return f"{proto}://{host}"
 
 
@@ -394,15 +397,14 @@ def get_share_routes(db, brand_aggregate_helper=None):
         ("/showcase", "daily", "0.95"),
         ("/learn", "daily", "0.9"),
         ("/learn/videos", "weekly", "0.9"),
-        ("/learn/marketing", "weekly", "0.95"),
         ("/people", "monthly", "0.9"),
         ("/publications", "weekly", "0.8"),
+        ("/announcements", "weekly", "0.75"),
+        ("/alumni", "weekly", "0.75"),
         ("/about/swu-marketing", "monthly", "0.8"),
         ("/brand-equity", "monthly", "0.7"),
         ("/brand-monitor", "daily", "0.95"),
         ("/if-layoff", "weekly", "0.85"),
-        ("/market-research/conjoint-analysis", "monthly", "0.7"),
-        ("/market-research/customer-journey", "monthly", "0.7"),
     ]
 
     def _xml_escape(v: str) -> str:
@@ -438,10 +440,12 @@ def get_share_routes(db, brand_aggregate_helper=None):
             if rel in seen_paths:
                 continue
             seen_paths.add(rel)
+            is_pillar = p["slug"] == "marketing"
             rows.append(_url_entry(
                 "%s/learn/%s" % (origin, p["slug"]),
                 lastmod=p.get("updated_at") or p.get("published_at"),
-                changefreq="monthly", priority="0.8"))
+                changefreq="weekly" if is_pillar else "monthly",
+                priority="0.95" if is_pillar else "0.8"))
 
         # Published showcases. This first shipped filtering on `showcase: True`
         # — a field neither collection has — and with paths no route serves,
@@ -650,6 +654,17 @@ def get_share_routes(db, brand_aggregate_helper=None):
             post["_faculty_authors"] = [found[i] for i in post["author_faculty_ids"]
                                         if i in found]
 
+        article_ld = _article_ld(post, canonical, og_image, origin)
+        article_node = {k: v for k, v in article_ld.items() if k != "@context"}
+        breadcrumb_ld = {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "หน้าแรก", "item": f"{origin}/"},
+                {"@type": "ListItem", "position": 2, "name": "เรียนรู้", "item": f"{origin}/learn"},
+                {"@type": "ListItem", "position": 3, "name": raw_title, "item": canonical},
+            ],
+        }
+
         return _build_og_html(
             canonical_url=canonical,
             redirect_url=redirect_url,
@@ -661,7 +676,7 @@ def get_share_routes(db, brand_aggregate_helper=None):
             body_h1=raw_title,
             body_lede=description,
             cta_label="ดูวิดีโอและบทเรียนเต็ม →" if (post.get("type") == "video" or yt_id) else "อ่านบทความเต็ม →",
-            json_ld=_article_ld(post, canonical, og_image, origin),
+            json_ld={"@context": "https://schema.org", "@graph": [article_node, breadcrumb_ld]},
         )
 
     # ---- faculty ------------------------------------------------------------
@@ -871,7 +886,7 @@ def get_share_routes(db, brand_aggregate_helper=None):
 
     @share_router.get("/page/{page_key}", response_class=HTMLResponse)
     async def share_page(page_key: str, request: Request):
-        if page_key not in ("home", "learn", "videos", "showcase", "brand_monitor", "if_layoff"):
+        if page_key not in ("home", "learn", "videos", "showcase", "brand_monitor", "if_layoff", "announcements", "alumni"):
             raise HTTPException(404, "Unknown share page")
         origin = _request_origin(request)
         return HTMLResponse(await _share_page_cached(page_key, origin))

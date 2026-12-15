@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '@/context/AuthContext';
+import useDocumentMeta, { CANONICAL_ORIGIN } from '@/hooks/useDocumentMeta';
 import AlumniLayout from './AlumniLayout';
 import { Icon, StatPill } from './AlumniUI';
 import './alumni-styles.css';
@@ -65,6 +66,12 @@ const SampleLine = () => (
 const AlumniLandingPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  useDocumentMeta({
+    title: 'เครือข่ายศิษย์เก่าและนิสิต การตลาด มศว | SWU MKT Alumni',
+    description: 'เชื่อมสายเทคและเครือข่ายศิษย์เก่า-นิสิต สาขาการตลาด มหาวิทยาลัยศรีนครินทรวิโรฒ พร้อมกิจกรรมและสิทธิประโยชน์จากสาขา',
+    url: `${CANONICAL_ORIGIN}/alumni`,
+    type: 'website',
+  });
   const [stats, setStats] = useState(null);
   const [statsError, setStatsError] = useState(false);
 

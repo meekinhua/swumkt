@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useParams, Navigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 import ReactMarkdown from 'react-markdown';
 import { Play, Clock, ListOrdered, Sparkles } from 'lucide-react';
 import { Topbar, Footer, Eyebrow } from '@/pages/swumkt/SwumktComponents';
-import useDocumentMeta from '@/hooks/useDocumentMeta';
+import useDocumentMeta, { CANONICAL_ORIGIN } from '@/hooks/useDocumentMeta';
 import { useSiteValue } from '@/hooks/useSiteText';
 import { SWU_LOGO_URL } from '@/pages/brand-equity/be-components';
 import ShareBar from '@/components/ShareBar';
@@ -51,8 +51,7 @@ const CmsArticleView = () => {
     return () => { alive = false; };
   }, []);
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const url = post ? `${origin}/learn/${post.slug}` : '';
+  const url = post ? `${CANONICAL_ORIGIN}/learn/${post.slug}` : '';
   const mainYtId = extractYoutubeId(post);
   const coverAbs = !post?.cover_image
     ? (youtubeThumbUrl(mainYtId) || SWU_LOGO_URL)
@@ -91,7 +90,11 @@ const CmsArticleView = () => {
   const toolCta = useMemo(() => getToolCta(post, toolCtaOverrides), [post, toolCtaOverrides]);
   const trackInfo = TRACK_META[inferTrack(post)] || TRACK_META.academic;
 
-  useDocumentMeta(post ? {
+  useDocumentMeta(notFound ? {
+    title: 'ไม่พบบทความที่ต้องการ (404) · SWU MKT',
+    description: 'ไม่พบบทความที่คุณกำลังค้นหาในคลังความรู้การตลาด มศว',
+    robots: 'noindex, follow',
+  } : post ? {
     title: post.seo_title || `${post.title} · SWU MKT`,
     description: post.seo_description || post.excerpt || '',
     image: coverAbs,
@@ -99,53 +102,87 @@ const CmsArticleView = () => {
     type: 'article',
     jsonLd: {
       '@context': 'https://schema.org',
-      '@type': 'Article',
-      headline: (post.seo_title || post.title || '').slice(0, 110),
-      description: post.seo_description || post.excerpt || '',
-      image: coverAbs,
-      ...(Array.isArray(post.seo_keywords) && post.seo_keywords.length ? { keywords: post.seo_keywords } : {}),
-      inLanguage: 'th',
-      ...(Array.isArray(post.same_as) && post.same_as.length ? {
-        about: {
-          '@type': 'Thing',
-          name: post.slug === 'marketing' ? 'การตลาด' : post.title,
-          ...(post.title_en ? { alternateName: post.title_en } : {}),
-          sameAs: post.same_as,
+      '@graph': [
+        {
+          '@type': 'Article',
+          headline: (post.seo_title || post.title || '').slice(0, 110),
+          description: post.seo_description || post.excerpt || '',
+          image: coverAbs,
+          ...(Array.isArray(post.seo_keywords) && post.seo_keywords.length ? { keywords: post.seo_keywords } : {}),
+          inLanguage: 'th',
+          ...(Array.isArray(post.same_as) && post.same_as.length ? {
+            about: {
+              '@type': 'Thing',
+              name: post.slug === 'marketing' ? 'การตลาด' : post.title,
+              ...(post.title_en ? { alternateName: post.title_en } : {}),
+              sameAs: post.same_as,
+            },
+          } : {}),
+          ...(Array.isArray(post.citations) && post.citations.length ? { citation: post.citations } : {}),
+          author: (post.authors || []).length
+            ? post.authors.map(a => ({
+                '@type': 'Person',
+                '@id': `${CANONICAL_ORIGIN}/people/${a.slug}#person`,
+                name: a.name_th || a.display_name_th,
+                ...(a.name_en ? { alternateName: a.name_en } : {}),
+                url: `${CANONICAL_ORIGIN}/people/${a.slug}`,
+              }))
+            : { '@type': 'Organization', name: 'SWU Marketing Research' },
+          publisher: {
+            '@type': 'Organization',
+            name: 'SWU Marketing Research',
+            logo: { '@type': 'ImageObject', url: SWU_LOGO_URL },
+          },
+          ...(mainYtId ? {
+            video: {
+              '@type': 'VideoObject',
+              name: post.title,
+              description: post.excerpt || post.title,
+              thumbnailUrl: [youtubeThumbUrl(mainYtId)],
+              embedUrl: `https://www.youtube.com/embed/${mainYtId}`,
+              contentUrl: `https://www.youtube.com/watch?v=${mainYtId}`,
+              ...(post.published_at ? { uploadDate: String(post.published_at) } : {}),
+            },
+          } : {}),
+          datePublished: post.published_at,
+          dateModified: post.updated_at,
+          mainEntityOfPage: url,
         },
-      } : {}),
-      ...(Array.isArray(post.citations) && post.citations.length ? { citation: post.citations } : {}),
-      author: (post.authors || []).length
-        ? post.authors.map(a => ({
-            '@type': 'Person',
-            '@id': `${window.location.origin}/people/${a.slug}#person`,
-            name: a.name_th || a.display_name_th,
-            ...(a.name_en ? { alternateName: a.name_en } : {}),
-            url: `${window.location.origin}/people/${a.slug}`,
-          }))
-        : { '@type': 'Organization', name: 'SWU Marketing Research' },
-      publisher: {
-        '@type': 'Organization',
-        name: 'SWU Marketing Research',
-        logo: { '@type': 'ImageObject', url: SWU_LOGO_URL },
-      },
-      ...(mainYtId ? {
-        video: {
-          '@type': 'VideoObject',
-          name: post.title,
-          description: post.excerpt || post.title,
-          thumbnailUrl: [youtubeThumbUrl(mainYtId)],
-          embedUrl: `https://www.youtube.com/embed/${mainYtId}`,
-          contentUrl: `https://www.youtube.com/watch?v=${mainYtId}`,
-          ...(post.published_at ? { uploadDate: String(post.published_at) } : {}),
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'หน้าแรก', item: `${CANONICAL_ORIGIN}/` },
+            { '@type': 'ListItem', position: 2, name: 'เรียนรู้', item: `${CANONICAL_ORIGIN}/learn` },
+            { '@type': 'ListItem', position: 3, name: post.title, item: url },
+          ],
         },
-      } : {}),
-      datePublished: post.published_at,
-      dateModified: post.updated_at,
-      mainEntityOfPage: url,
+      ],
     },
   } : { title: 'Article · SWU MKT' });
 
-  if (notFound) return <Navigate to="/learn" replace />;
+  if (notFound) {
+    return (
+      <div data-testid="cms-article-not-found" style={{ overflowX: 'clip' }}>
+        <Topbar active="learn" />
+        <main className="swu-container" style={{ padding: '96px 24px', maxWidth: 720, textAlign: 'center' }}>
+          <div className="meta" style={{ color: 'var(--be-red)', letterSpacing: '0.16em', marginBottom: 14 }}>
+            ERROR 404 · ARTICLE NOT FOUND
+          </div>
+          <h1 className="h-article" style={{ fontSize: 'clamp(28px, 4.5vw, 44px)', margin: '0 0 16px' }}>
+            ไม่พบบทความที่ต้องการ
+          </h1>
+          <p style={{ fontSize: 16, lineHeight: 1.7, color: 'var(--ink-2)', margin: '0 0 28px' }}>
+            ไม่พบบทความในหมวดนี้ อาจมีการย้ายหรือปรับปรุงลิงก์ คุณสามารถกลับไปเลือกอ่านบทความจากคลังความรู้การตลาดได้ครับ
+          </p>
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link to="/learn" className="btn-pill btn-pill--blue">กลับไปคลังความรู้ (/learn) →</Link>
+            <Link to="/learn/marketing" className="btn-pill btn-pill--ghost">อ่านคู่มือ: การตลาดคืออะไร →</Link>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
   if (loading || !post) {
     return (
       <div data-testid="cms-article-loading">
@@ -161,7 +198,7 @@ const CmsArticleView = () => {
   let h2Counter = 0;
 
   return (
-    <div data-testid={`cms-article-${slug}`}>
+    <div data-testid={`cms-article-${slug}`} style={{ overflowX: 'clip' }}>
       <Topbar active="learn" />
 
       {/* Breadcrumb */}
@@ -377,6 +414,11 @@ const CmsArticleView = () => {
               strong: ({ node, ...p }) => <strong style={{ fontWeight: 600, color: 'var(--ink)' }} {...p} />,
               code: ({ node, ...p }) => <code style={{ background: '#f3f3f1', padding: '2px 6px', borderRadius: 4, fontSize: 14, fontFamily: 'var(--mono)' }} {...p} />,
               hr: () => <hr style={{ border: 'none', borderTop: '1px solid var(--ink-3)', margin: '36px 0' }} />,
+              table: ({ node, ...p }) => (
+                <div style={{ overflowX: 'auto', maxWidth: '100%', margin: '0 0 22px' }}>
+                  <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 420 }} {...p} />
+                </div>
+              ),
             }}
           >
             {post.body_md || ''}
@@ -390,7 +432,7 @@ const CmsArticleView = () => {
         const authorTxt = (post.authors || []).length
           ? post.authors.map((a) => a.display_name_th || a.name_th).join(', ')
           : 'สาขาวิชาการตลาด คณะบริหารธุรกิจเพื่อสังคม มหาวิทยาลัยศรีนครินทรวิโรฒ';
-        const canonUrl = typeof window !== 'undefined' ? `${window.location.origin}/learn/${post.slug}` : `https://swumkt.org/learn/${post.slug}`;
+        const canonUrl = `${CANONICAL_ORIGIN}/learn/${post.slug}`;
         const apaCitation = `${authorTxt}. (${yearStr}). ${post.title}. SWU MKT · คณะบริหารธุรกิจเพื่อสังคม มหาวิทยาลัยศรีนครินทรวิโรฒ. ${canonUrl}`;
         const sameAsLabel = (u) => {
           if (u.includes('th.wikipedia.org')) return 'วิกิพีเดียภาษาไทย: การตลาด';

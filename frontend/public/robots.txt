@@ -83,8 +83,6 @@ Allow: /
 User-agent: WhatsApp
 Allow: /
 
-# The static map below lists category pages only. The generated ones are built
-# from the database, so articles, showcases, buildings and rooms appear without a redeploy.
+# Dynamic database-backed sitemaps (articles, showcases, faculty, brand monitor, dorms).
 Sitemap: https://swumkt.org/api/share/sitemap.xml
 Sitemap: https://swumkt.org/api/dorm/sitemap.xml
-Sitemap: https://swumkt.org/sitemap.xml

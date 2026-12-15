@@ -1,6 +1,6 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, Header, Body, Request, Response, BackgroundTasks
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
@@ -8585,6 +8585,19 @@ _INDEXABLE_API_PREFIXES = (
     "/api/dorm/photos/",
     "/api/dorm/sitemap.xml",
 )
+
+
+@app.middleware("http")
+async def _canonical_non_www_redirect(request: Request, call_next):
+    host = (
+        request.headers.get("x-forwarded-host")
+        or request.headers.get("host")
+        or ""
+    ).split(",")[0].strip().lower().split(":")[0]
+    if host == "www.swumkt.org":
+        q = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(url=f"https://swumkt.org{request.url.path}{q}", status_code=301)
+    return await call_next(request)
 
 
 @app.middleware("http")

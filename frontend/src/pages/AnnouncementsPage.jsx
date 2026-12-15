@@ -5,6 +5,7 @@ import { BeTopbar, BeLoading } from './brand-equity/be-components';
 import SlideMedia from '../components/SlideMedia';
 import './brand-equity/brand-equity-styles.css';
 import { useSiteText } from '@/hooks/useSiteText';
+import useDocumentMeta, { CANONICAL_ORIGIN } from '@/hooks/useDocumentMeta';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -94,6 +95,12 @@ const AnnouncementCard = ({ p }) => {
 
 const AnnouncementsPage = () => {
   const t = useSiteText();
+  useDocumentMeta({
+    title: 'ประชาสัมพันธ์ & กิจกรรม · สาขาการตลาด มศว | SWU MKT',
+    description: 'รวมข่าวประชาสัมพันธ์ กิจกรรมวิชาการ และผลงานนิสิต-คณาจารย์ สาขาการตลาด คณะบริหารธุรกิจเพื่อสังคม มหาวิทยาลัยศรีนครินทรวิโรฒ',
+    url: `${CANONICAL_ORIGIN}/announcements`,
+    type: 'website',
+  });
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);

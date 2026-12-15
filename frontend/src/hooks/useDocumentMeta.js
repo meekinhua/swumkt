@@ -1,5 +1,22 @@
 import { useEffect } from 'react';
 
+export const CANONICAL_ORIGIN = 'https://swumkt.org';
+
+/**
+ * Normalize any route path or URL onto the canonical non-www https://swumkt.org host.
+ */
+export const normalizeCanonicalUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const s = rawUrl.trim();
+  if (s.startsWith('/')) return `${CANONICAL_ORIGIN}${s}`;
+  try {
+    const parsed = new URL(s);
+    return `${CANONICAL_ORIGIN}${parsed.pathname}${parsed.search}`;
+  } catch {
+    return s.replace(/^https?:\/\/(www\.)?swumkt\.org/i, CANONICAL_ORIGIN);
+  }
+};
+
 /**
  * Lightweight, dependency-free document head manager.
  * Sets <title>, meta tags (description, og:*, twitter:*), canonical link,
@@ -37,16 +54,18 @@ const useDocumentMeta = ({
   keywords,
   image,
   url,
+  robots,
   type = 'website',
   siteName = 'SWU · Marketing Research',
   twitterCard = 'summary_large_image',
   jsonLd = null,
 } = {}) => {
+  const canonicalHref = normalizeCanonicalUrl(url);
   useEffect(() => {
     const prevTitle = document.title;
     if (title) document.title = title;
 
-    // Standard meta description & keywords
+    // Standard meta description, keywords, and optional robots directive
     if (description) {
       setMeta('meta[name="description"]', { _tag: 'meta', name: 'description', content: description });
     }
@@ -57,16 +76,20 @@ const useDocumentMeta = ({
         content: Array.isArray(keywords) ? keywords.join(', ') : keywords,
       });
     }
+    let robotsEl = null;
+    if (robots) {
+      robotsEl = setMeta('meta[name="robots"]', { _tag: 'meta', name: 'robots', content: robots });
+    }
 
     // Canonical
-    if (url) {
+    if (canonicalHref) {
       let canon = document.head.querySelector('link[rel="canonical"]');
       if (!canon) {
         canon = document.createElement('link');
         canon.setAttribute('rel', 'canonical');
         document.head.appendChild(canon);
       }
-      canon.setAttribute('href', url);
+      canon.setAttribute('href', canonicalHref);
     }
 
     // Open Graph
@@ -75,7 +98,7 @@ const useDocumentMeta = ({
     if (title)       setMeta('meta[property="og:title"]',       { _tag: 'meta', property: 'og:title',       content: title });
     if (description) setMeta('meta[property="og:description"]', { _tag: 'meta', property: 'og:description', content: description });
     if (image)       setMeta('meta[property="og:image"]',       { _tag: 'meta', property: 'og:image',       content: image });
-    if (url)         setMeta('meta[property="og:url"]',         { _tag: 'meta', property: 'og:url',         content: url });
+    if (canonicalHref) setMeta('meta[property="og:url"]',       { _tag: 'meta', property: 'og:url',         content: canonicalHref });
 
     // Twitter Card
     setMeta('meta[name="twitter:card"]', { _tag: 'meta', name: 'twitter:card', content: twitterCard });
@@ -95,10 +118,11 @@ const useDocumentMeta = ({
 
     return () => {
       document.title = prevTitle;
+      if (robotsEl && robotsEl.parentNode) robotsEl.parentNode.removeChild(robotsEl);
       if (ldEl && ldEl.parentNode) ldEl.parentNode.removeChild(ldEl);
     };
     // Re-run when any meta input changes; jsonLd is stringified so deep-equality holds.
-  }, [title, description, keywords, image, url, type, siteName, twitterCard, JSON.stringify(jsonLd)]);
+  }, [title, description, keywords, image, canonicalHref, robots, type, siteName, twitterCard, JSON.stringify(jsonLd)]);
 };
 
 export default useDocumentMeta;

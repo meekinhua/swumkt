@@ -16,6 +16,7 @@ import Dashboard from '@/pages/Dashboard';
 import MarketResearch from '@/pages/MarketResearch';
 import UnifiedShowcasePage from '@/pages/UnifiedShowcasePage';
 import AnnouncementsPage from '@/pages/AnnouncementsPage';
+import NotFoundPage from '@/pages/NotFoundPage';
 import BrandEquityListPage from '@/pages/brand-equity/BrandEquityListPage';
 import BrandEquityRespondentPage from '@/pages/brand-equity/BrandEquityRespondentPage';
 import BrandEquityShowcaseIndexPage from '@/pages/brand-equity/BrandEquityShowcaseIndexPage';
@@ -267,6 +268,7 @@ function App() {
             <Suspense fallback={<RouteFallback/>}>
               <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/marketing" element={<Navigate to="/learn/marketing" replace />} />
             <Route path="/meekintube" element={<ExternalRedirect to="/api/meekintube/" />} />
             <Route path="/learn" element={<LearnIndexPage />} />
             <Route path="/learn/videos" element={<MarketingVideosPage />} />
@@ -700,6 +702,7 @@ function App() {
               path="/showcase/:token"
               element={<BrandEquityDashboardPage />}
             />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
           </Suspense>
           <Toaster position="top-right" richColors />
