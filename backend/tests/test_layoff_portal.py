@@ -152,11 +152,13 @@ def test_sitectl_layoff_cli_smoke():
 
 
 def test_na_tham_mai_episode_extractor_classifier_and_seed():
-    assert LP._extract_youtube_id("https://www.youtube.com/watch?v=SZaN3d9UfpU&t=10s") == "SZaN3d9UfpU"
+    assert LP._extract_youtube_id("https://www.youtube.com/watch?v=-8b8VRfiYQ8&t=10s") == "-8b8VRfiYQ8"
+    assert LP._extract_youtube_id("https://youtu.be/-tt-a03CAnA") == "-tt-a03CAnA"
     assert LP._extract_youtube_id("https://youtu.be/8PvRP9xz9iM") == "8PvRP9xz9iM"
     assert LP._extract_youtube_id("https://www.youtube.com/shorts/lJoJOoWKeDc") == "lJoJOoWKeDc"
-    assert LP._extract_youtube_id("kg4f7xce9p8") == "kg4f7xce9p8"
-    assert LP._extract_youtube_id("https://example.com/SZaN3d9UfpU") is None
+    assert LP._extract_youtube_id("Xo9Kki8eME8") == "Xo9Kki8eME8"
+    assert LP._extract_youtube_id("-8b8VRfiYQ8") == "-8b8VRfiYQ8"
+    assert LP._extract_youtube_id("https://example.com/-8b8VRfiYQ8") is None
     assert LP._extract_youtube_id("not-valid") is None
 
     cafe = LP._infer_episode_metadata("เปิดร้านกาแฟ คาเฟ่เล็ก ๆ ใช้ทุนเท่าไหร่ | น่าทำไหม", "ขายแก้วละ 65 บาท", "TEST0000001")
@@ -184,3 +186,72 @@ def test_na_tham_mai_episode_extractor_classifier_and_seed():
     assert s1 == {"inserted": 16, "skipped": 0}
     s2 = asyncio.run(LP.seed_na_tham_mai_episodes(db))
     assert s2 == {"inserted": 0, "skipped": 16}
+
+
+def test_sync_youtube_rss_auto_hides_unavailable_and_unhides_restored():
+    class _Cursor:
+        def __init__(self, rows):
+            self._rows = rows
+        async def to_list(self, limit):
+            return [dict(r) for r in self._rows[:limit]]
+
+    class _EpColl:
+        def __init__(self, docs):
+            self.docs = docs
+        async def find_one(self, q, proj=None):
+            for d in self.docs:
+                if d.get("video_id") == q.get("video_id"):
+                    return dict(d)
+            return None
+        def find(self, q, proj=None):
+            if q.get("hidden") == {"$ne": True}:
+                return _Cursor([d for d in self.docs if d.get("hidden") is not True])
+            return _Cursor(self.docs)
+        async def insert_one(self, doc):
+            self.docs.append(dict(doc))
+        async def update_one(self, q, upd):
+            for d in self.docs:
+                if d.get("video_id") == q.get("video_id"):
+                    d.update(upd.get("$set") or {})
+                    return
+
+    class _SyncDB:
+        def __init__(self, docs):
+            self.na_tham_mai_episodes = _EpColl(docs)
+
+    sync_db = _SyncDB([
+        {"video_id": "RESTORED123", "hidden": True, "hidden_reason": "youtube_unavailable"},
+        {"video_id": "PRIVATE_OLD", "hidden": False},
+        {"video_id": "HKTLIOfdz5Q", "hidden": False},
+        {"video_id": "TIMEOUT_VID", "hidden": False},
+    ])
+
+    orig_rss = LP._fetch_rss_entries_sync
+    orig_probe = LP._check_youtube_oembed_status_sync
+    orig_state = dict(LP._RSS_SYNC_STATE)
+    try:
+        LP._fetch_rss_entries_sync = lambda: [
+            {"video_id": "RESTORED123", "title": "คืนค่ากลับมาเปิดสาธารณะ | น่าทำไหม", "published_at": "2026-12-16", "desc": ""},
+            {"video_id": "NEW_CLIP_99", "title": "เปิดร้านกาแฟ คาเฟ่ใหม่ | น่าทำไหม", "published_at": "2026-12-16", "desc": "ลงทุน 350000"},
+        ]
+        probe_map = {"PRIVATE_OLD": 403, "HKTLIOfdz5Q": 200, "TIMEOUT_VID": None}
+        LP._check_youtube_oembed_status_sync = lambda vid: probe_map.get(vid)
+
+        res = asyncio.run(LP._sync_youtube_rss_into_db(sync_db, force=True))
+        assert res["inserted"] == 1
+        assert res["unhidden"] == 1
+        assert res["hidden_unavailable"] == 1
+
+        by_id = {d["video_id"]: d for d in sync_db.na_tham_mai_episodes.docs}
+        assert by_id["PRIVATE_OLD"]["hidden"] is True
+        assert by_id["PRIVATE_OLD"]["hidden_reason"] == "youtube_unavailable"
+        assert by_id["HKTLIOfdz5Q"]["hidden"] is False
+        assert by_id["TIMEOUT_VID"]["hidden"] is False
+        assert by_id["RESTORED123"]["hidden"] is False
+        assert by_id["RESTORED123"]["hidden_reason"] is None
+        assert by_id["NEW_CLIP_99"]["brand_monitor_industry"] == "cafe-dessert"
+    finally:
+        LP._fetch_rss_entries_sync = orig_rss
+        LP._check_youtube_oembed_status_sync = orig_probe
+        LP._RSS_SYNC_STATE.clear()
+        LP._RSS_SYNC_STATE.update(orig_state)

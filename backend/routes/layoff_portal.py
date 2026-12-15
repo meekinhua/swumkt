@@ -12,6 +12,7 @@ Admins or `cms.settings.write` / `cms.read` API keys can:
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import copy
 import csv
 import io
@@ -19,6 +20,7 @@ import json
 import re
 import ssl
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -81,7 +83,7 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "preset": {"capex": 25000, "unit_label": "ออเดอร์/วัน", "price_per_unit": 35, "var_cost_per_unit": 8, "fixed_monthly": 4000, "units_per_day": 25, "work_days_month": 26},
     },
     {
-        "video_id": "n_KjwXWsbSc",
+        "video_id": "l3hhijQEhio",
         "title": "ปลูกผักขาย รายได้เท่าไหร่? ใช้ทุนเท่าไหร่ มีที่ 1 งานทำได้ไหม | น่าทำไหม",
         "short_title": "ปลูกผักขาย มีที่ 1 งานทำได้ไหม?",
         "category": "อาหารและเครื่องดื่ม",
@@ -91,7 +93,7 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "summary": "ปลูกผักใบ 20–45 วันเก็บขาย มีที่ 1 งานขึ้นทะเบียนเกษตรกรได้ แต่ครัวเรือนเกษตรเหลือเงินเฉลี่ยเท่าไหร่ ใช้ทุนกี่บาท และทำไมบางคนไปไม่รอด",
         "related_path": "/learn/sme-marketing-playbook",
         "related_label": "SME Marketing Playbook",
-        "secondary_path": "/brand-monitor?industry=hypermarket&from=na-tham-mai&ep=n_KjwXWsbSc",
+        "secondary_path": "/brand-monitor?industry=hypermarket&from=na-tham-mai&ep=l3hhijQEhio",
         "secondary_label": "ส่องค้าปลีก & ตลาดผักสด (Brand Monitor)",
         "brand_monitor_industry": "hypermarket",
         "brand_monitor_label": "ไฮเปอร์มาร์เก็ต & คอนวีเนียนซ์",
@@ -115,7 +117,7 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "preset": {"capex": 120000, "unit_label": "จาน/วัน", "price_per_unit": 65, "var_cost_per_unit": 32, "fixed_monthly": 24000, "units_per_day": 45, "work_days_month": 26},
     },
     {
-        "video_id": "x0UQkvHu08U",
+        "video_id": "kt3V6FGEKLw",
         "title": "หมอนวดแผนไทย รายได้เท่าไหร่? เรียน 150 ชั่วโมง ทำงานได้เลย | น่าทำไหม",
         "short_title": "หมอนวดแผนไทย เรียน 150 ชม. ได้เงินเท่าไหร่?",
         "category": "บริการและช่าง",
@@ -125,14 +127,14 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "summary": "ไทยยังขาดหมอนวดราว 50,000 คน เรียน 150 ชั่วโมงทำงานได้เลย แกะส่วนแบ่งค่ามือ ใบรับรองที่ต้องมี และวิธีเลี่ยงนายหน้าเถื่อน",
         "related_path": "/learn/if-layoff-skill-audit-career-pivot",
         "related_label": "ถอดทักษะ & เปลี่ยนสายงาน",
-        "secondary_path": "/brand-monitor?industry=hospital&from=na-tham-mai&ep=x0UQkvHu08U",
+        "secondary_path": "/brand-monitor?industry=hospital&from=na-tham-mai&ep=kt3V6FGEKLw",
         "secondary_label": "ส่องกลุ่มสุขภาพ & บริการ (Brand Monitor)",
         "brand_monitor_industry": "hospital",
         "brand_monitor_label": "โรงพยาบาล & สุขภาพ",
         "preset": {"capex": 18000, "unit_label": "ชม./วัน", "price_per_unit": 150, "var_cost_per_unit": 20, "fixed_monthly": 3500, "units_per_day": 5, "work_days_month": 25},
     },
     {
-        "video_id": "zg8nf8kmusQ",
+        "video_id": "YN5TTuB2wUw",
         "title": "ซื้อแฟรนไชส์ น่าทำไหม? งบเริ่มต้น ค่าใช้จ่ายแฝง เจ๊งแล้วเงินคืนไหม | น่าทำไหม",
         "short_title": "ซื้อแฟรนไชส์ น่าทำไหม? งบเริ่มต้น & ค่าใช้จ่ายแฝง",
         "category": "แฟรนไชส์และตู้หยอดเหรียญ",
@@ -142,7 +144,7 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "summary": "แฟรนไชส์งบหลักพันถึงหลายล้าน ค่าใช้จ่ายแฝงที่ไม่อยู่ในโบรชัวร์ กฎหมายช่วยแค่ไหน และคำถาม 7 ข้อที่ต้องถามก่อนเซ็นสัญญา",
         "related_path": "/learn/if-layoff-test-business-idea-low-budget",
         "related_label": "ทดสอบธุรกิจก่อนลงเงิน",
-        "secondary_path": "/brand-monitor?industry=cafe-dessert&from=na-tham-mai&ep=zg8nf8kmusQ",
+        "secondary_path": "/brand-monitor?industry=cafe-dessert&from=na-tham-mai&ep=YN5TTuB2wUw",
         "secondary_label": "ส่องแบรนด์แฟรนไชส์ดัง (Brand Monitor)",
         "brand_monitor_industry": "cafe-dessert",
         "brand_monitor_label": "ร้านกาแฟ & ของหวาน",
@@ -166,7 +168,7 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "preset": {"capex": 2500000, "unit_label": "ห้องเช่า", "price_per_unit": 5500, "var_cost_per_unit": 800, "fixed_monthly": 3500, "units_per_day": 2, "work_days_month": 1},
     },
     {
-        "video_id": "93LTa8qQIL8",
+        "video_id": "Kp8YzwuePJA",
         "title": "ช่างแอร์ รายได้เท่าไหร่? ล้างแอร์เครื่องละ 650 ช่างได้จริงเท่าไหร่ | น่าทำไหม",
         "short_title": "ช่างแอร์ ล้างเครื่องละ 650 ช่างได้จริงเท่าไหร่?",
         "category": "บริการและช่าง",
@@ -176,7 +178,7 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "summary": "ล้างแอร์เครื่องละ 650 บาท หักค่าลูกมือ น้ำยา น้ำมัน ค่าอุปกรณ์แล้วเหลือจริงกี่บาท ใบรับรองฝีมือแรงงาน และอนาคตของช่างแอร์",
         "related_path": "/learn/customer-retention-crm",
         "related_label": "รักษาลูกค้าให้เรียกซ้ำ (CRM)",
-        "secondary_path": "/brand-monitor?industry=consumer-electronics&from=na-tham-mai&ep=93LTa8qQIL8",
+        "secondary_path": "/brand-monitor?industry=consumer-electronics&from=na-tham-mai&ep=Kp8YzwuePJA",
         "secondary_label": "ส่องแบรนด์เครื่องใช้ไฟฟ้า (Brand Monitor)",
         "brand_monitor_industry": "consumer-electronics",
         "brand_monitor_label": "เครื่องใช้ไฟฟ้า",
@@ -217,7 +219,7 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "preset": {"capex": 180000, "unit_label": "แก้ว/วัน", "price_per_unit": 35, "var_cost_per_unit": 16, "fixed_monthly": 5500, "units_per_day": 20, "work_days_month": 30},
     },
     {
-        "video_id": "HSmjuPyma5A",
+        "video_id": "-tt-a03CAnA",
         "title": "เปิดโรงแรม ที่พัก โฮมสเตย์ ใช้ทุนเท่าไหร่? ได้เงินเท่าไหร่ ทำไมถึงเจ๊ง | น่าทำไหม",
         "short_title": "เปิดโรงแรม ที่พัก โฮมสเตย์ ใช้ทุนเท่าไหร่?",
         "category": "อสังหาและที่พัก",
@@ -227,14 +229,14 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "summary": "ที่พักรายเล็กเกินครึ่งขาดทุน รู้เกณฑ์ที่พักไม่เป็นโรงแรม (ไม่เกิน 8 ห้อง) รายรับตามซีซัน ค่า OTA และต้นทุนดูแลอาคารที่มองไม่เห็น",
         "related_path": "/learn/customer-journey-mapping",
         "related_label": "ออกแบบ Customer Journey",
-        "secondary_path": "/brand-monitor?industry=hotel&from=na-tham-mai&ep=HSmjuPyma5A",
+        "secondary_path": "/brand-monitor?industry=hotel&from=na-tham-mai&ep=-tt-a03CAnA",
         "secondary_label": "ส่องแบรนด์โรงแรม & รีสอร์ท (Brand Monitor)",
         "brand_monitor_industry": "hotel",
         "brand_monitor_label": "โรงแรม & รีสอร์ท",
         "preset": {"capex": 1200000, "unit_label": "ห้องพัก/คืน", "price_per_unit": 1200, "var_cost_per_unit": 380, "fixed_monthly": 42000, "units_per_day": 3, "work_days_month": 20},
     },
     {
-        "video_id": "HpHKJKtbKsE",
+        "video_id": "GTXn3BpIHZk",
         "title": "นายหน้าขายบ้าน ค่าคอมเท่าไหร่? ขายบ้าน 3 ล้าน ถึงมือจริงเท่าไหร่ | น่าทำไหม",
         "short_title": "นายหน้าขายบ้าน ค่าคอม 3% ถึงมือจริงเท่าไหร่?",
         "category": "อสังหาและที่พัก",
@@ -244,14 +246,14 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "summary": "ขายบ้าน 3 ล้าน ค่าคอม 90,000 บาท แบ่งบริษัท-ค่านายหน้า-ค่าการตลาดแล้วเหลือจริงเท่าไหร่ วิธีกันโดนเทค่าคอม และภัยมิจฉาชีพ",
         "related_path": "/learn/digital-marketing-funnel",
         "related_label": "วาง Funnel หาลูกค้าซื้อบ้าน",
-        "secondary_path": "/brand-monitor?industry=real-estate&from=na-tham-mai&ep=HpHKJKtbKsE",
+        "secondary_path": "/brand-monitor?industry=real-estate&from=na-tham-mai&ep=GTXn3BpIHZk",
         "secondary_label": "ส่องแบรนด์อสังหาริมทรัพย์ (Brand Monitor)",
         "brand_monitor_industry": "real-estate",
         "brand_monitor_label": "อสังหาริมทรัพย์",
         "preset": {"capex": 20000, "unit_label": "ดีล/เดือน", "price_per_unit": 45000, "var_cost_per_unit": 12000, "fixed_monthly": 6000, "units_per_day": 1, "work_days_month": 1},
     },
     {
-        "video_id": "Lf8QR7WWJqw",
+        "video_id": "ZSO6zoYOgXI",
         "title": "อาชีพดูแลผู้สูงอายุ เงินเดือนเท่าไหร่? ต้องเรียนอะไร ไปญี่ปุ่นได้จริงไหม | น่าทำไหม",
         "short_title": "อาชีพดูแลผู้สูงอายุ เงินเดือน & โอกาสไปญี่ปุ่น",
         "category": "บริการและช่าง",
@@ -261,14 +263,14 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "summary": "ตลาด Caregiver ขาดคนเป็นแสนคน รายได้ในไทยvsไปญี่ปุ่น-ไต้หวัน จำนวนชั่วโมงอบรม ความหนักของงานจริง และความเสี่ยงจากหุ่นยนต์",
         "related_path": "/learn/if-layoff-skill-audit-career-pivot",
         "related_label": "วางแผนเปลี่ยนสายอาชีพ",
-        "secondary_path": "/brand-monitor?industry=hospital&from=na-tham-mai&ep=Lf8QR7WWJqw",
+        "secondary_path": "/brand-monitor?industry=hospital&from=na-tham-mai&ep=ZSO6zoYOgXI",
         "secondary_label": "ส่องตลาดโรงพยาบาล & Care (Brand Monitor)",
         "brand_monitor_industry": "hospital",
         "brand_monitor_label": "โรงพยาบาล & สุขภาพ",
         "preset": {"capex": 25000, "unit_label": "วันทำงาน/เดือน", "price_per_unit": 850, "var_cost_per_unit": 120, "fixed_monthly": 4000, "units_per_day": 1, "work_days_month": 26},
     },
     {
-        "video_id": "SZaN3d9UfpU",
+        "video_id": "-8b8VRfiYQ8",
         "title": "เปิดร้านกาแฟ ใช้ทุนเท่าไหร่? ต้องขายวันละกี่แก้วถึงรอด | น่าทำไหม",
         "short_title": "เปิดร้านกาแฟ ต้องขายวันละกี่แก้วถึงรอด?",
         "category": "อาหารและเครื่องดื่ม",
@@ -278,14 +280,14 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "summary": "ร้านกาแฟเปิดใหม่เกือบครึ่งปิดในปีแรก แกะงบลงทุนเครื่อง-แต่งร้าน จุดคุ้มทุนรายวัน ใบอนุญาตที่ต้องขอ และความเสี่ยงเวลาเซ้งร้าน",
         "related_path": "/learn/sme-brand-building",
         "related_label": "สร้างแบรนด์ SME ไม่แข่งตัดราคา",
-        "secondary_path": "/brand-monitor?industry=cafe-dessert&from=na-tham-mai&ep=SZaN3d9UfpU",
+        "secondary_path": "/brand-monitor?industry=cafe-dessert&from=na-tham-mai&ep=-8b8VRfiYQ8",
         "secondary_label": "ส่องตลาดร้านกาแฟบน Brand Monitor",
         "brand_monitor_industry": "cafe-dessert",
         "brand_monitor_label": "ร้านกาแฟ & ของหวาน",
         "preset": {"capex": 350000, "unit_label": "แก้ว/วัน", "price_per_unit": 65, "var_cost_per_unit": 25, "fixed_monthly": 36000, "units_per_day": 45, "work_days_month": 28},
     },
     {
-        "video_id": "kYyO-7d5MmE",
+        "video_id": "G1uGvyC1wXU",
         "title": "ร้านซักผ้าหยอดเหรียญ น่าทำไหม? ใช้ทุนเท่าไหร่ ได้เงินจริงเท่าไหร่ | น่าทำไหม",
         "short_title": "ร้านซักผ้าหยอดเหรียญ น่าทำไหม? ทุน & รายได้จริง",
         "category": "แฟรนไชส์และตู้หยอดเหรียญ",
@@ -295,14 +297,14 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "summary": "เมืองไทยมีร้านสะดวกซักเกิน 5,000 แห่งแล้ว แกะทุนเปิดร้าน ค่าน้ำ-ค่าไฟ-ค่าซ่อม ใบอนุญาต และกับดักแฟรนไชส์ที่ต้องเช็กก่อนลงทุน",
         "related_path": "/learn/swot-analysis",
         "related_label": "วิเคราะห์ SWOT ทำเลและคู่แข่ง",
-        "secondary_path": "/brand-monitor?industry=home-decoration&from=na-tham-mai&ep=kYyO-7d5MmE",
+        "secondary_path": "/brand-monitor?industry=home-decoration&from=na-tham-mai&ep=G1uGvyC1wXU",
         "secondary_label": "ส่องกลุ่มของใช้/บริการบ้าน (Brand Monitor)",
         "brand_monitor_industry": "home-decoration",
         "brand_monitor_label": "ของแต่งบ้าน & วัสดุก่อสร้างปลีก",
         "preset": {"capex": 1500000, "unit_label": "รอบซัก-อบ/วัน", "price_per_unit": 55, "var_cost_per_unit": 18, "fixed_monthly": 32000, "units_per_day": 48, "work_days_month": 30},
     },
     {
-        "video_id": "kg4f7xce9p8",
+        "video_id": "Xo9Kki8eME8",
         "title": "ไรเดอร์ เหลือจริงกี่บาท? รายได้ต่อวัน ค่าน้ำมัน ค่ายไหนจ่ายยังไง | น่าทำไหม",
         "short_title": "ไรเดอร์ เหลือจริงกี่บาท? หักค่าน้ำมัน & ค่าซ่อม",
         "category": "ออนไลน์และไรเดอร์",
@@ -312,7 +314,7 @@ NA_THAM_MAI_EPISODES: List[Dict[str, Any]] = [
         "summary": "เจาะรายได้จริงของอาชีพไรเดอร์ส่งอาหาร-พัสดุ หักค่าน้ำมัน ค่าสึกหรอ ค่าอินเทอร์เน็ต โครงสร้างค่ารอบแต่ละค่าย และความเสี่ยงบนท้องถนน",
         "related_path": "/learn/if-layoff-90-day-plan",
         "related_label": "แผนตั้งหลัก 90 วัน & Runway",
-        "secondary_path": "/brand-monitor?industry=delivery&from=na-tham-mai&ep=kg4f7xce9p8",
+        "secondary_path": "/brand-monitor?industry=delivery&from=na-tham-mai&ep=Xo9Kki8eME8",
         "secondary_label": "ส่องค่ายเดลิเวอรีไทย (Brand Monitor)",
         "brand_monitor_industry": "delivery",
         "brand_monitor_label": "เดลิเวอรี & เรียกรถ",
@@ -558,6 +560,21 @@ def _fetch_oembed_sync(video_id: str) -> Dict[str, Any]:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _check_youtube_oembed_status_sync(video_id: str) -> Optional[int]:
+    """Check YouTube public availability via oEmbed; return HTTP status code or None on network error."""
+    watch_url = f"https://www.youtube.com/watch?v={video_id}"
+    oembed_url = f"https://www.youtube.com/oembed?url={urllib.parse.quote(watch_url, safe='')}&format=json"
+    req = urllib.request.Request(oembed_url, headers={"User-Agent": "SWUMKT-Portal/1.0"})
+    ctx = ssl.create_default_context()
+    try:
+        with urllib.request.urlopen(req, context=ctx, timeout=4) as resp:
+            return int(getattr(resp, "status", 200) or 200)
+    except urllib.error.HTTPError as he:
+        return int(he.code)
+    except Exception:
+        return None
+
+
 async def seed_na_tham_mai_episodes(db) -> Dict[str, int]:
     """Idempotently seed baseline @น่าทำไหม episodes into MongoDB. Never overwrites existing records."""
     now = _now_iso()
@@ -588,22 +605,46 @@ async def seed_na_tham_mai_episodes(db) -> Dict[str, int]:
 
 
 async def _sync_youtube_rss_into_db(db, force: bool = False) -> Dict[str, Any]:
-    """Pull latest uploads from @น่าทำไหม RSS and persist any new clips permanently to MongoDB."""
+    """Pull latest uploads from @น่าทำไหม RSS, persist new clips, and auto-hide private/deleted videos."""
     now_mono = time.monotonic()
     if not force and _RSS_SYNC_STATE.get("last_synced_at") and (now_mono - _RSS_SYNC_STATE.get("ts", 0.0)) < _RSS_SYNC_TTL:
-        return {"inserted": 0, "checked": 0, "skipped_cooldown": True, "last_synced_at": _RSS_SYNC_STATE["last_synced_at"]}
+        return {
+            "inserted": 0,
+            "unhidden": 0,
+            "hidden_unavailable": 0,
+            "checked": 0,
+            "skipped_cooldown": True,
+            "last_synced_at": _RSS_SYNC_STATE["last_synced_at"],
+        }
 
     try:
         entries = await asyncio.to_thread(_fetch_rss_entries_sync)
     except Exception:
-        return {"inserted": 0, "checked": 0, "error": "rss_fetch_failed", "last_synced_at": _RSS_SYNC_STATE.get("last_synced_at")}
+        return {
+            "inserted": 0,
+            "unhidden": 0,
+            "hidden_unavailable": 0,
+            "checked": 0,
+            "error": "rss_fetch_failed",
+            "last_synced_at": _RSS_SYNC_STATE.get("last_synced_at"),
+        }
 
     now_iso = _now_iso()
     inserted = 0
+    unhidden = 0
     for idx, entry in enumerate(entries):
         vid = entry["video_id"]
-        exists = await db.na_tham_mai_episodes.find_one({"video_id": vid}, {"_id": 0, "video_id": 1})
+        exists = await db.na_tham_mai_episodes.find_one(
+            {"video_id": vid},
+            {"_id": 0, "video_id": 1, "hidden": 1, "hidden_reason": 1},
+        )
         if exists:
+            if exists.get("hidden") and exists.get("hidden_reason") == "youtube_unavailable":
+                await db.na_tham_mai_episodes.update_one(
+                    {"video_id": vid},
+                    {"$set": {"hidden": False, "hidden_reason": None, "updated_at": now_iso}},
+                )
+                unhidden += 1
             continue
         meta = _infer_episode_metadata(entry["title"], entry["desc"], vid)
         doc = {
@@ -623,9 +664,38 @@ async def _sync_youtube_rss_into_db(db, force: bool = False) -> Dict[str, Any]:
         await db.na_tham_mai_episodes.insert_one(doc)
         inserted += 1
 
+    hidden_unavailable = 0
+    if entries:
+        rss_ids = {e["video_id"] for e in entries}
+        visible_docs = await db.na_tham_mai_episodes.find(
+            {"hidden": {"$ne": True}},
+            {"_id": 0, "video_id": 1},
+        ).to_list(200)
+        off_rss_ids = [d["video_id"] for d in visible_docs if d.get("video_id") and d["video_id"] not in rss_ids][:40]
+        if off_rss_ids:
+            def _probe_batch(vids: List[str]) -> Dict[str, Optional[int]]:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+                    return dict(zip(vids, pool.map(_check_youtube_oembed_status_sync, vids)))
+
+            statuses = await asyncio.to_thread(_probe_batch, off_rss_ids)
+            for vid, st in statuses.items():
+                # Only hide on explicit unavailable codes; never hide on None/timeout/429/5xx
+                if st in (401, 403, 404):
+                    await db.na_tham_mai_episodes.update_one(
+                        {"video_id": vid},
+                        {"$set": {"hidden": True, "hidden_reason": "youtube_unavailable", "updated_at": now_iso}},
+                    )
+                    hidden_unavailable += 1
+
     _RSS_SYNC_STATE["ts"] = now_mono
     _RSS_SYNC_STATE["last_synced_at"] = now_iso
-    return {"inserted": inserted, "checked": len(entries), "last_synced_at": now_iso}
+    return {
+        "inserted": inserted,
+        "unhidden": unhidden,
+        "hidden_unavailable": hidden_unavailable,
+        "checked": len(entries),
+        "last_synced_at": now_iso,
+    }
 
 
 async def _load_episodes_from_db(db, include_hidden: bool = False, auto_sync: bool = True) -> List[Dict[str, Any]]:
