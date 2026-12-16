@@ -74,7 +74,7 @@ const BrandMonitorPage = () => {
     if (!fromEpId) return NA_THAM_MAI_EPISODES[0];
     return (
       NA_THAM_MAI_EPISODES.find((e) => e.video_id === fromEpId)
-      || { video_id: fromEpId, short_title: fromEpTitle || 'ตอนใหม่จากช่อง @น่าทำไหม' }
+      || { video_id: fromEpId, short_title: fromEpTitle || 'ตอนใหม่จากช่อง @natummai' }
     );
   }, [fromNtm, fromEpId, fromEpTitle]);
 
@@ -536,7 +536,7 @@ const BrandMonitorPage = () => {
                   style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', border: '2px solid #FACC15', flexShrink: 0 }}
                 />
                 <div style={{ fontSize: 13, lineHeight: 1.4, minWidth: 0 }}>
-                  <span style={{ color: '#FACC15', fontWeight: 700 }}>กำลังส่องตลาดคู่แข่งจากคลิป @น่าทำไหม:</span>{' '}
+                  <span style={{ color: '#FACC15', fontWeight: 700 }}>กำลังส่องตลาดคู่แข่งจากคลิป @natummai:</span>{' '}
                   <span>{matchedNtmEp.short_title || matchedNtmEp.title}</span>
                 </div>
               </div>

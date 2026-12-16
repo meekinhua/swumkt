@@ -1,6 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@600;700;800&display=swap');
 
-/* Scoped visual identity for YouTube @น่าทำไหม section only (/if-layoff & /na-tham-mai).
+/* Scoped visual identity for YouTube @natummai section only (/if-layoff & /na-tham-mai).
    Does not leak to Topbar, Footer, or other portal routes. */
 .ntm-scope {
   --ntm-bg: #0E0D0C;

@@ -1,9 +1,9 @@
 export const DEFAULT_YOUTUBE_CHANNEL = {
   name: 'น่าทำไหม',
-  handle: '@น่าทำไหม',
+  handle: '@natummai',
   channel_id: 'UCb_QIONK_9iJdwStYoIRrrQ',
-  url: 'https://www.youtube.com/@น่าทำไหม',
-  subscribe_url: 'https://www.youtube.com/@น่าทำไหม?sub_confirmation=1',
+  url: 'https://www.youtube.com/@natummai',
+  subscribe_url: 'https://www.youtube.com/@natummai?sub_confirmation=1',
   tagline: 'แกะทีละอาชีพ ด้วยตัวเลขจริง — ซีรีส์ "มีเท่านี้ ทำอะไรดี"',
 };
 

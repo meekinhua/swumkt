@@ -8769,7 +8769,7 @@ async def startup_db_client():
             logging.info(f"[LAYOFF-PORTAL] Seeded starter articles: {lo_res}")
         ep_res = await seed_na_tham_mai_episodes(db)
         if ep_res.get("inserted"):
-            logging.info(f"[LAYOFF-PORTAL] Seeded @น่าทำไหม baseline episodes: {ep_res}")
+            logging.info(f"[LAYOFF-PORTAL] Seeded @natummai baseline episodes: {ep_res}")
     except Exception as e:
         logging.warning(f"[LAYOFF-PORTAL] Skipped startup seed: {e}")
 

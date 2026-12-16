@@ -108,7 +108,7 @@
   background: var(--utb-bg-hover);
   border-color: var(--utb-line);
 }
-/* Featured YouTube @น่าทำไหม pill on Topbar */
+/* Featured YouTube @natummai pill on Topbar */
 .utb-link.utb-link--ntm {
   padding: 5px 12px 5px 6px;
   background: linear-gradient(135deg, #1A1714 0%, #0E0D0C 100%);

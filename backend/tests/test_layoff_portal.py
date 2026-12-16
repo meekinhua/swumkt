@@ -80,7 +80,7 @@ def test_layoff_portal_api_keys_and_live_lead_service_roundtrip():
     cnt = requests.get(f"{BASE}/layoff-portal/content", timeout=10)
     assert cnt.status_code == 200
     assert len(cnt.json()["articles"]) >= 4
-    assert cnt.json().get("youtube_channel", {}).get("handle") == "@น่าทำไหม"
+    assert cnt.json().get("youtube_channel", {}).get("handle") == "@natummai"
     assert len(cnt.json().get("episodes", [])) >= 16
 
     # Missing contact channel fails with 422

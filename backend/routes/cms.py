@@ -1496,9 +1496,9 @@ DEFAULT_SEO_PAGES: Dict[str, Dict[str, str]] = {
     },
     "if_layoff": {
         "path": "/natummai",
-        "eyebrow": "YOUTUBE @น่าทำไหม × SWU MKT",
-        "title": "น่าทำไหม · แกะทีละอาชีพด้วยตัวเลขจริง (YouTube @น่าทำไหม) × SWU MKT",
-        "description": "ดูคลิปแกะ 16 อาชีพและธุรกิจยอดฮิตด้วยตัวเลขจริงจากช่อง YouTube @น่าทำไหม พร้อมคำนวณเงินทุน Runway 90 วัน คู่มือเปลี่ยนอาชีพ และเครื่องมือวิจัยตลาดฟรีจากสาขาการตลาด มศว",
+        "eyebrow": "YOUTUBE @natummai × SWU MKT",
+        "title": "น่าทำไหม · แกะทีละอาชีพด้วยตัวเลขจริง (YouTube @natummai) × SWU MKT",
+        "description": "ดูคลิปแกะ 16 อาชีพและธุรกิจยอดฮิตด้วยตัวเลขจริงจากช่อง YouTube @natummai พร้อมคำนวณเงินทุน Runway 90 วัน คู่มือเปลี่ยนอาชีพ และเครื่องมือวิจัยตลาดฟรีจากสาขาการตลาด มศว",
     },
     "announcements": {
         "path": "/announcements",

@@ -2,7 +2,7 @@
 
 Public visitors can:
   - Read live portal configuration (hero copy, banner, modular services catalog)
-  - Browse embedded episodes from YouTube @น่าทำไหม + curated articles & videos tagged `if-layoff`
+  - Browse embedded episodes from YouTube @natummai + curated articles & videos tagged `if-layoff`
   - Submit consultation / workshop waitlist / pivot-kit leads (`POST /api/layoff-portal/leads`)
 
 Admins or `cms.settings.write` / `cms.read` API keys can:
@@ -39,10 +39,10 @@ LAYOFF_SEED_FILE = Path(__file__).resolve().parent.parent / "data" / "layoff_por
 
 NA_THAM_MAI_CHANNEL: Dict[str, Any] = {
     "name": "น่าทำไหม",
-    "handle": "@น่าทำไหม",
+    "handle": "@natummai",
     "channel_id": "UCb_QIONK_9iJdwStYoIRrrQ",
-    "url": "https://www.youtube.com/@น่าทำไหม",
-    "subscribe_url": "https://www.youtube.com/@น่าทำไหม?sub_confirmation=1",
+    "url": "https://www.youtube.com/@natummai",
+    "subscribe_url": "https://www.youtube.com/@natummai?sub_confirmation=1",
     "rss_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCb_QIONK_9iJdwStYoIRrrQ",
     "tagline": "แกะทีละอาชีพ ด้วยตัวเลขจริง — ซีรีส์ \"มีเท่านี้ ทำอะไรดี\"",
 }
@@ -462,7 +462,7 @@ _CLASSIFICATION_RULES: List[Dict[str, Any]] = [
 
 
 def _infer_episode_metadata(title: str, desc: str = "", video_id: str = "") -> Dict[str, Any]:
-    """Automatically classify a newly discovered @น่าทำไหม episode into category, tool preset, and Brand Monitor industry."""
+    """Automatically classify a newly discovered @natummai episode into category, tool preset, and Brand Monitor industry."""
     haystack = f"{title} {desc}".lower()
     matched = None
     for rule in _CLASSIFICATION_RULES:
@@ -543,7 +543,7 @@ def _fetch_rss_entries_sync() -> List[Dict[str, str]]:
             continue
         rows.append({
             "video_id": vid_el.text.strip(),
-            "title": (title_el.text or "").strip() if title_el is not None else "ตอนใหม่จาก @น่าทำไหม",
+            "title": (title_el.text or "").strip() if title_el is not None else "ตอนใหม่จาก @natummai",
             "published_at": (pub_el.text or "")[:10] if pub_el is not None else datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             "desc": (desc_el.text or "").strip() if desc_el is not None else "",
         })
@@ -576,7 +576,7 @@ def _check_youtube_oembed_status_sync(video_id: str) -> Optional[int]:
 
 
 async def seed_na_tham_mai_episodes(db) -> Dict[str, int]:
-    """Idempotently seed baseline @น่าทำไหม episodes into MongoDB. Never overwrites existing records."""
+    """Idempotently seed baseline @natummai episodes into MongoDB. Never overwrites existing records."""
     now = _now_iso()
     inserted = 0
     skipped = 0
@@ -605,7 +605,7 @@ async def seed_na_tham_mai_episodes(db) -> Dict[str, int]:
 
 
 async def _sync_youtube_rss_into_db(db, force: bool = False) -> Dict[str, Any]:
-    """Pull latest uploads from @น่าทำไหม RSS, persist new clips, and auto-hide private/deleted videos."""
+    """Pull latest uploads from @natummai RSS, persist new clips, and auto-hide private/deleted videos."""
     now_mono = time.monotonic()
     if not force and _RSS_SYNC_STATE.get("last_synced_at") and (now_mono - _RSS_SYNC_STATE.get("ts", 0.0)) < _RSS_SYNC_TTL:
         return {
@@ -715,22 +715,22 @@ async def _load_episodes_from_db(db, include_hidden: bool = False, auto_sync: bo
 DEFAULT_LAYOFF_CONFIG: Dict[str, Any] = {
     "key": "main",
     "portal_name": "น่าทำไหม",
-    "eyebrow": "YOUTUBE @น่าทำไหม × SWU MKT · แกะทีละอาชีพ ด้วยตัวเลขจริง",
+    "eyebrow": "YOUTUBE @natummai × SWU MKT · แกะทีละอาชีพ ด้วยตัวเลขจริง",
     "hero_title": "น่าทำไหม",
     "hero_accent": "แกะทีละอาชีพ ด้วยตัวเลขจริง ก่อนลงเงินหรือเปลี่ยนงาน",
     "hero_subtitle": (
-        "รวมคลิปจากช่อง YouTube @น่าทำไหม (ซีรีส์ \"มีเท่านี้ ทำอะไรดี\") คู่กับเครื่องมือการตลาดและตัวคำนวณ "
+        "รวมคลิปจากช่อง YouTube @natummai (ซีรีส์ \"มีเท่านี้ ทำอะไรดี\") คู่กับเครื่องมือการตลาดและตัวคำนวณ "
         "Runway 90 วันจากสาขาการตลาด มศว — เช็กทุนเริ่มต้น รายได้จริง จุดคุ้มทุน กับดักที่ต้องระวัง "
         "แล้วต่อยอดด้วยเครื่องมือวิเคราะห์ตลาดฟรี"
     ),
-    "banner_text": "ดูครบ 16 อาชีพจากช่อง @น่าทำไหม พร้อมเครื่องมือวิเคราะห์ตลาด & คำนวณเงินทุนฟรีจาก SWU MKT",
+    "banner_text": "ดูครบ 16 อาชีพจากช่อง @natummai พร้อมเครื่องมือวิเคราะห์ตลาด & คำนวณเงินทุนฟรีจาก SWU MKT",
     "banner_active": True,
     "services": [
         {
             "id": "career-pivot-clinic",
             "badge": "1-ON-1 REALITY CHECK",
             "title": "น่าทำไหม? Career & Business Reality Clinic (ปรึกษา 1-on-1)",
-            "desc": "เอาอาชีพหรือไอเดียธุรกิจที่คุณดูจากคลิป @น่าทำไหม มาช่วยกางตัวเลขจริง เช็กเงินทุน จุดคุ้มทุน กับดักสัญญา และทำ Action Plan 60 นาทีกับทีมการตลาด มศว",
+            "desc": "เอาอาชีพหรือไอเดียธุรกิจที่คุณดูจากคลิป @natummai มาช่วยกางตัวเลขจริง เช็กเงินทุน จุดคุ้มทุน กับดักสัญญา และทำ Action Plan 60 นาทีกับทีมการตลาด มศว",
             "price_label": "เปิดรับคิว · นัดหมายล่วงหน้า",
             "status": "open",
             "cta_label": "จองตรวจตัวเลขก่อนลงทุน →",
@@ -741,7 +741,7 @@ DEFAULT_LAYOFF_CONFIG: Dict[str, Any] = {
             "id": "sme-launch-workshop",
             "badge": "WORKSHOP · COHORT",
             "title": "\"มีเท่านี้ ทำอะไรดี\" — Small-Budget Launch Lab",
-            "desc": "เวิร์กช็อปปั้นธุรกิจงบจำกัดสำหรับคนดูช่อง @น่าทำไหม — ทดสอบราคาด้วย Conjoint ส่องคู่แข่งบน Brand Monitor และทดสอบตลาดก่อนลงเงินก้อนจริง",
+            "desc": "เวิร์กช็อปปั้นธุรกิจงบจำกัดสำหรับคนดูช่อง @natummai — ทดสอบราคาด้วย Conjoint ส่องคู่แข่งบน Brand Monitor และทดสอบตลาดก่อนลงเงินก้อนจริง",
             "price_label": "รุ่นถัดไป · ลงทะเบียน Waitlist",
             "status": "waitlist",
             "cta_label": "เข้าคิวรอบถัดไป →",
@@ -763,7 +763,7 @@ DEFAULT_LAYOFF_CONFIG: Dict[str, Any] = {
             "id": "free-starter-kit",
             "badge": "OPEN PLATFORM · ฟรี",
             "title": "เครื่องมือวิจัยตลาด 36 หมวดธุรกิจ (Brand Image Monitor)",
-            "desc": "ส่องความนิยม คู่แข่ง เสียงบน Pantip และเทรนด์ค้นหาจริงใน 36 อุตสาหกรรมไทย (ร้านกาแฟ ร้านอาหาร อสังหา ขนส่ง) คู่กับการดูคลิป @น่าทำไหม ฟรี 24 ชม.",
+            "desc": "ส่องความนิยม คู่แข่ง เสียงบน Pantip และเทรนด์ค้นหาจริงใน 36 อุตสาหกรรมไทย (ร้านกาแฟ ร้านอาหาร อสังหา ขนส่ง) คู่กับการดูคลิป @natummai ฟรี 24 ชม.",
             "price_label": "ใช้งานได้ฟรี 100%",
             "status": "free",
             "cta_label": "ส่องตลาดด้วย Brand Monitor →",
@@ -1053,7 +1053,7 @@ def get_layoff_portal_routes(db, get_current_user, get_current_user_optional) ->
                     existing = await db.na_tham_mai_episodes.find_one({"video_id": vid}, {"_id": 0})
                 return {"ok": True, "created": False, "episode": existing, "message": "คลิปนี้มีอยู่ในระบบแล้ว (อัปเดตแสดงผลให้เรียบร้อย)"}
 
-            title = f"ตอนใหม่จาก @น่าทำไหม ({vid})"
+            title = f"ตอนใหม่จาก @natummai ({vid})"
             try:
                 oe = await asyncio.to_thread(_fetch_oembed_sync, vid)
                 if oe.get("title"):

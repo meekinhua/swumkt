@@ -254,15 +254,15 @@ const LayoffPortalPage = () => {
     '@graph': [
       {
         '@type': 'CollectionPage',
-        name: 'น่าทำไหม · แกะทีละอาชีพด้วยตัวเลขจริง (YouTube @น่าทำไหม) × SWU MKT',
-        description: 'รวม 16 คลิปแกะอาชีพและธุรกิจจริงจากช่อง YouTube @น่าทำไหม เชื่อมต่อกับตัวคำนวณ Runway 90 วันและเครื่องมือวิเคราะห์ตลาดฟรีจาก SWU MKT',
+        name: 'น่าทำไหม · แกะทีละอาชีพด้วยตัวเลขจริง (YouTube @natummai) × SWU MKT',
+        description: 'รวม 16 คลิปแกะอาชีพและธุรกิจจริงจากช่อง YouTube @natummai เชื่อมต่อกับตัวคำนวณ Runway 90 วันและเครื่องมือวิเคราะห์ตลาดฟรีจาก SWU MKT',
         url: 'https://swumkt.org/natummai',
         inLanguage: 'th-TH',
         sameAs: [ytChannel.url],
       },
       {
         '@type': 'ItemList',
-        name: 'รายการตอนจากช่อง YouTube @น่าทำไหม',
+        name: 'รายการตอนจากช่อง YouTube @natummai',
         numberOfItems: episodes.length,
         itemListElement: episodes.slice(0, 16).map((ep, idx) => ({
           '@type': 'ListItem',
@@ -275,7 +275,7 @@ const LayoffPortalPage = () => {
             uploadDate: ep.published_at || '2026-12-15',
             embedUrl: `https://www.youtube.com/embed/${ep.video_id}`,
             contentUrl: `https://www.youtube.com/watch?v=${ep.video_id}`,
-            publisher: { '@type': 'Organization', name: 'น่าทำไหม · YouTube @น่าทำไหม × SWU MKT' },
+            publisher: { '@type': 'Organization', name: 'น่าทำไหม · YouTube @natummai × SWU MKT' },
           },
         })),
       },
@@ -284,10 +284,10 @@ const LayoffPortalPage = () => {
 
   useDocumentMeta({
     url: 'https://swumkt.org/natummai',
-    title: t('seo.if_layoff.title', 'น่าทำไหม · แกะทีละอาชีพด้วยตัวเลขจริง (YouTube @น่าทำไหม) × SWU MKT'),
+    title: t('seo.if_layoff.title', 'น่าทำไหม · แกะทีละอาชีพด้วยตัวเลขจริง (YouTube @natummai) × SWU MKT'),
     description: t(
       'seo.if_layoff.description',
-      'ดูคลิปแกะ 16 อาชีพและธุรกิจยอดฮิตด้วยตัวเลขจริงจากช่อง YouTube @น่าทำไหม พร้อมคำนวณเงินทุน Runway 90 วัน คู่มือเปลี่ยนอาชีพ และเครื่องมือวิจัยตลาดฟรีจากสาขาการตลาด มศว',
+      'ดูคลิปแกะ 16 อาชีพและธุรกิจยอดฮิตด้วยตัวเลขจริงจากช่อง YouTube @natummai พร้อมคำนวณเงินทุน Runway 90 วัน คู่มือเปลี่ยนอาชีพ และเครื่องมือวิจัยตลาดฟรีจากสาขาการตลาด มศว',
     ),
     image: activeEp ? `https://i.ytimg.com/vi/${activeEp.video_id}/hqdefault.jpg` : t('seo.if_layoff.ogImage', SWU_LOGO_URL),
     jsonLd: jsonLdGraph,
@@ -675,7 +675,7 @@ const LayoffPortalPage = () => {
       <Topbar active="layoff" />
 
       <main id="main" className="ntm-scope" style={{ flex: 1 }}>
-        {/* HERO — Scoped @น่าทำไหม Street-Studio Banner & Signage Yellow Theme */}
+        {/* HERO — Scoped @natummai Street-Studio Banner & Signage Yellow Theme */}
         <section
           className="ntm-hero"
           data-testid="layoff-hero"
@@ -694,7 +694,7 @@ const LayoffPortalPage = () => {
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 24 }}>
               <div style={{ maxWidth: 740, minWidth: 0 }}>
                 <div style={{ fontSize: 11.5, fontFamily: 'var(--mono)', letterSpacing: '0.08em', color: '#FDE047', marginBottom: 14 }}>
-                  {config?.eyebrow || 'YOUTUBE @น่าทำไหม × SWU MKT · แกะทีละอาชีพ ด้วยตัวเลขจริง'}
+                  {config?.eyebrow || 'YOUTUBE @natummai × SWU MKT · แกะทีละอาชีพ ด้วยตัวเลขจริง'}
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14, flexWrap: 'wrap' }}>
@@ -719,7 +719,7 @@ const LayoffPortalPage = () => {
                 </div>
 
                 <p style={{ color: '#E7E5E4', fontSize: 15.5, lineHeight: 1.7, margin: '0 0 22px' }}>
-                  {config?.hero_subtitle || 'รวมคลิปจากช่อง YouTube @น่าทำไหม (ซีรีส์ "มีเท่านี้ ทำอะไรดี") คู่กับเครื่องมือการตลาดและตัวคำนวณ Runway 90 วันจากสาขาการตลาด มศว — เช็กทุนเริ่มต้น รายได้จริง จุดคุ้มทุน กับดักที่ต้องระวัง แล้วต่อยอดด้วยเครื่องมือวิเคราะห์ตลาดฟรี'}
+                  {config?.hero_subtitle || 'รวมคลิปจากช่อง YouTube @natummai (ซีรีส์ "มีเท่านี้ ทำอะไรดี") คู่กับเครื่องมือการตลาดและตัวคำนวณ Runway 90 วันจากสาขาการตลาด มศว — เช็กทุนเริ่มต้น รายได้จริง จุดคุ้มทุน กับดักที่ต้องระวัง แล้วต่อยอดด้วยเครื่องมือวิเคราะห์ตลาดฟรี'}
                 </p>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -733,7 +733,7 @@ const LayoffPortalPage = () => {
                     className="btn-pill ntm-btn-yt"
                     data-testid="layoff-cta-youtube"
                   >
-                    <Youtube size={15} /> ติดตามช่อง YouTube @น่าทำไหม ↗
+                    <Youtube size={15} /> ติดตามช่อง YouTube @natummai ↗
                   </a>
                   <a href="#layoff-calculator" className="btn-pill ntm-btn-dark-ghost" data-testid="layoff-cta-calc">
                     <Calculator size={15} /> คำนวณเงินทุน & Runway 90 วัน
@@ -753,7 +753,7 @@ const LayoffPortalPage = () => {
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(120px, 1fr))', gap: 10, minWidth: 250, width: 'min(100%, 300px)' }}>
                 <div className="ntm-stat-box">
-                  <div style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ntm-ink-3)' }}>ช่อง @น่าทำไหม</div>
+                  <div style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ntm-ink-3)' }}>ช่อง @natummai</div>
                   <div className="serif" style={{ fontSize: 'clamp(20px, 4.5vw, 26px)', fontWeight: 700, marginTop: 4, color: '#FACC15', whiteSpace: 'nowrap' }}>{episodes.length} ตอน</div>
                 </div>
                 <div className="ntm-stat-box">
@@ -774,7 +774,7 @@ const LayoffPortalPage = () => {
                   <button type="button" onClick={() => setAdminTab('episodes')}
                           data-testid="admin-tab-episodes"
                           className={`btn-pill ${adminTab === 'episodes' ? 'ntm-btn-yellow' : 'ntm-btn-dark-ghost'}`} style={{ fontSize: 12 }}>
-                    <Youtube size={13} /> จัดการคลิป @น่าทำไหม (Live Sync)
+                    <Youtube size={13} /> จัดการคลิป @natummai (Live Sync)
                   </button>
                   <button type="button" onClick={() => setAdminTab('leads')}
                           className={`btn-pill ${adminTab === 'leads' ? 'ntm-btn-yellow' : 'ntm-btn-dark-ghost'}`} style={{ fontSize: 12 }}>
@@ -807,7 +807,7 @@ const LayoffPortalPage = () => {
                   <div className="ntm-card" style={{ padding: 16, display: 'grid', gap: 12 }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                       <div>
-                        <strong style={{ fontSize: 13.5, color: '#FACC15' }}>ระบบซิงก์คลิปช่อง @น่าทำไหม อัตโนมัติ (ไม่ต้อง Deploy)</strong>
+                        <strong style={{ fontSize: 13.5, color: '#FACC15' }}>ระบบซิงก์คลิปช่อง @natummai อัตโนมัติ (ไม่ต้อง Deploy)</strong>
                         <div style={{ fontSize: 11.5, color: 'var(--ntm-ink-3)', marginTop: 2 }}>
                           ซิงก์จาก YouTube RSS อัตโนมัติทุก 15 นาที และเก็บถาวรใน MongoDB · ซิงก์ล่าสุด: {lastSyncedAt ? lastSyncedAt.slice(0, 19).replace('T', ' ') : 'พร้อมซิงก์'}
                         </div>
@@ -1000,12 +1000,12 @@ const LayoffPortalPage = () => {
           </section>
         )}
 
-        {/* SECTION 1: YOUTUBE @น่าทำไหม EMBEDDED VIDEO HUB & EPISODE BROWSER */}
+        {/* SECTION 1: YOUTUBE @natummai EMBEDDED VIDEO HUB & EPISODE BROWSER */}
         <section id="na-tham-mai-player" className="ntm-section" data-testid="na-tham-mai-hub">
           <div className="swu-container" style={{ padding: '0 24px' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, marginBottom: 22 }}>
               <div style={{ maxWidth: 680, minWidth: 0 }}>
-                <Eyebrow>● YOUTUBE @น่าทำไหม × SWU MKT · EMBEDDED EPISODES</Eyebrow>
+                <Eyebrow>● YOUTUBE @natummai × SWU MKT · EMBEDDED EPISODES</Eyebrow>
                 <h2 className="h-section" style={{ marginTop: 10, marginBottom: 6 }}>
                   ดูคลิปแกะทีละอาชีพ <span className="italic-accent">ด้วยตัวเลขจริง</span>
                 </h2>
@@ -1235,17 +1235,17 @@ const LayoffPortalPage = () => {
           </div>
         </section>
 
-        {/* SECTION 2: SYNCED @น่าทำไหม 3-TAB REALITY-CHECK TOOLSET */}
+        {/* SECTION 2: SYNCED @natummai 3-TAB REALITY-CHECK TOOLSET */}
         <section id="layoff-calculator" className="ntm-section--alt" data-testid="layoff-calculator">
           <div className="swu-container" style={{ padding: '0 24px' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, marginBottom: 20 }}>
               <div style={{ maxWidth: 680, minWidth: 0 }}>
-                <Eyebrow>● @น่าทำไหม REALITY-CHECK TOOLKIT · SYNCED WITH VIDEO</Eyebrow>
+                <Eyebrow>● @natummai REALITY-CHECK TOOLKIT · SYNCED WITH VIDEO</Eyebrow>
                 <h2 className="h-section" style={{ marginTop: 10, marginBottom: 8 }}>
                   ลองคำนวณตัวเลข & เช็กความพร้อม <span className="italic-accent">ตามคลิปที่เลือก</span>
                 </h2>
                 <p className="ntm-muted" style={{ fontSize: 14.5, margin: 0 }}>
-                  ตัวเลขเริ่มต้น ความเสี่ยง และหมวดคู่แข่งในเครื่องมือนี้จะเปลี่ยนอัตโนมัติตามคลิปช่อง @น่าทำไหม ที่คุณกำลังดูอยู่
+                  ตัวเลขเริ่มต้น ความเสี่ยง และหมวดคู่แข่งในเครื่องมือนี้จะเปลี่ยนอัตโนมัติตามคลิปช่อง @natummai ที่คุณกำลังดูอยู่
                 </p>
               </div>
               <Link
@@ -1265,7 +1265,7 @@ const LayoffPortalPage = () => {
                   กำลังจำลองคลิป:
                 </span>
                 <select
-                  aria-label="เลือกตอนจากช่อง @น่าทำไหม เพื่อจำลองตัวเลข"
+                  aria-label="เลือกตอนจากช่อง @natummai เพื่อจำลองตัวเลข"
                   value={activeEp?.video_id || ''}
                   onChange={(e) => selectEpisode(e.target.value, { scrollToPlayer: false })}
                   className="ntm-input"
@@ -1819,7 +1819,7 @@ const LayoffPortalPage = () => {
                       <span>สถานการณ์ปัจจุบัน</span>
                       <select value={leadForm.situation} onChange={(e) => setLeadForm({ ...leadForm, situation: e.target.value })}
                               className="ntm-input" style={{ fontSize: 13.5 }}>
-                        <option value="comparing_clips">กำลังเทียบหลายอาชีพจากช่อง @น่าทำไหม</option>
+                        <option value="comparing_clips">กำลังเทียบหลายอาชีพจากช่อง @natummai</option>
                         <option value="validating_idea">เล็งอาชีพหนึ่งไว้แล้ว อยากเช็กจุดคุ้มทุนก่อนลงทุน</option>
                         <option value="fixing_business">เปิดร้าน/ทำอาชีพนี้อยู่แล้ว แต่อยากแก้ปัญหาขาดทุน</option>
                         <option value="preparing">ยังทำงานประจำ แต่อยากเตรียมแผนสำรอง / เปลี่ยนอาชีพ</option>

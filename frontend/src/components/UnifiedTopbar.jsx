@@ -383,7 +383,7 @@ const UnifiedTopbar = ({ active = '', subtitle = '', publicMode = false }) => {
                       <img src="/images/na-tham-mai/avatar.jpg" alt="" className="utb-ntm-avatar" aria-hidden="true" />
                       <span>น่าทำ<span className="utb-ntm-yellow">ไหม</span></span>
                     </span>
-                    <span className="utb-mobile-hint utb-mobile-ntm-hint">YouTube @น่าทำไหม</span>
+                    <span className="utb-mobile-hint utb-mobile-ntm-hint">YouTube @natummai</span>
                   </>
                 ) : l.label}
               </Link>
