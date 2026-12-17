@@ -55,6 +55,7 @@ const BrandEquityWizardPage = lazy(() => import('@/pages/brand-equity/BrandEquit
 const BrandEquityDashboardPage = lazy(() => import('@/pages/brand-equity/BrandEquityDashboardPage'));
 const BrandMonitorPage = lazy(() => import('@/pages/brand-monitor/BrandMonitorPage'));
 const LayoffPortalPage = lazy(() => import('@/pages/layoff/LayoffPortalPage'));
+const PricingAppPage = lazy(() => import('@/pages/pricing/PricingAppPage'));
 
 // Surveys
 const SurveyListPage = lazy(() => import('@/pages/SurveyListPage'));
@@ -647,6 +648,8 @@ function App() {
             <Route path="/market-research/brand-monitor" element={<Navigate to="/brand-monitor" replace />} />
             {/* Career & Business Reality Check Portal ("น่าทำไหม" × SWU MKT) — public */}
             <Route path="/natummai" element={<LayoffPortalPage />} />
+            <Route path="/pricing" element={<PricingAppPage />} />
+            <Route path="/natummai/pricing" element={<Navigate to="/pricing" replace />} />
             <Route path="/nathammai" element={<RedirectToNatummai />} />
             <Route path="/natammai" element={<RedirectToNatummai />} />
             <Route path="/if-layoff" element={<RedirectToNatummai />} />

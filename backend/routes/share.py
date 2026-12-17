@@ -405,6 +405,7 @@ def get_share_routes(db, brand_aggregate_helper=None):
         ("/brand-equity", "monthly", "0.7"),
         ("/brand-monitor", "daily", "0.95"),
         ("/natummai", "weekly", "0.85"),
+        ("/pricing", "weekly", "0.9"),
     ]
 
     def _xml_escape(v: str) -> str:
@@ -884,7 +885,7 @@ def get_share_routes(db, brand_aggregate_helper=None):
     async def share_page(page_key: str, request: Request):
         if page_key == "natummai":
             page_key = "if_layoff"
-        if page_key not in ("home", "learn", "videos", "showcase", "brand_monitor", "if_layoff", "announcements", "alumni"):
+        if page_key not in ("home", "learn", "videos", "showcase", "brand_monitor", "if_layoff", "announcements", "alumni", "pricing"):
             raise HTTPException(404, "Unknown share page")
         origin = _request_origin(request)
         return HTMLResponse(await _share_page_cached(page_key, origin))
@@ -897,21 +898,65 @@ def get_share_routes(db, brand_aggregate_helper=None):
         defaults = DEFAULT_SEO_PAGES[page_key]
         title = (seo_over.get("title") or defaults["title"]).strip()
         desc = _truncate((seo_over.get("description") or defaults["description"]).strip(), 280)
-        og_img = (seo_over.get("ogImage") or "").strip() or SWUMKT_LOGO_URL
+        og_img = (seo_over.get("ogImage") or "").strip() or (
+            f"{origin}/images/na-tham-mai/avatar.jpg" if page_key == "pricing" else SWUMKT_LOGO_URL
+        )
         path = defaults["path"]
         canonical = f"{origin}{path}"
-        ld_type = "WebSite" if page_key == "home" else "CollectionPage"
         site_over = (stored.get("seo") or {}).get("site") or {}
         org_name = (site_over.get("orgName") or DEFAULT_SITE_META["orgName"]).strip()
-        json_ld = {
-            "@context": "https://schema.org",
-            "@type": ld_type,
-            "name": title,
-            "description": desc,
-            "url": canonical,
-            "inLanguage": "th-TH",
-            "publisher": {**_org_ld(origin), "name": org_name},
-        }
+        if page_key == "pricing":
+            json_ld = {
+                "@context": "https://schema.org",
+                "@graph": [
+                    {
+                        "@type": "WebApplication",
+                        "name": title,
+                        "alternateName": "ตั้งราคา · น่าทำไหม (SWUMKT × น่าทำไหม)",
+                        "description": desc,
+                        "url": canonical,
+                        "applicationCategory": "BusinessApplication",
+                        "operatingSystem": "All",
+                        "isAccessibleForFree": True,
+                        "inLanguage": "th-TH",
+                        "offers": {
+                            "@type": "Offer",
+                            "price": "0",
+                            "priceCurrency": "THB",
+                        },
+                        "featureList": [
+                            "คำนวณราคาขายและค่าธรรมเนียม TikTok Shop, Shopee, Lazada และขายเองในเพจ",
+                            "คำนวณค่า GP เดลิเวอรี GrabFood, LINE MAN, ShopeeFood และ Robinhood พร้อมส่วนลดหน้าร้าน",
+                            "คำนวณต้นทุนเข้าห้าง Modern Trade, Discount Store และค้าส่ง 7-Eleven, CJ MORE, Lotus's, Big C, Makro, GO Wholesale, Tops",
+                            "เช็กกำไรสุทธิจากราคาขายปัจจุบันและหา ROAS เท่าทุน (Breakeven ROAS)",
+                            "คำนวณฝั่งเครื่องผู้ใช้ 100% ไม่เก็บตัวเลขต้นทุนขึ้นเซิร์ฟเวอร์",
+                        ],
+                        "publisher": {**_org_ld(origin), "name": org_name},
+                        "sameAs": ["https://www.youtube.com/@natummai"],
+                    },
+                    {
+                        "@type": "BreadcrumbList",
+                        "itemListElement": [
+                            {"@type": "ListItem", "position": 1, "name": "หน้าแรก", "item": f"{origin}/"},
+                            {"@type": "ListItem", "position": 2, "name": "น่าทำไหม (@natummai)", "item": f"{origin}/natummai"},
+                            {"@type": "ListItem", "position": 3, "name": "ตั้งราคาขายออนไลน์", "item": canonical},
+                        ],
+                    },
+                ],
+            }
+            cta_label = "เปิดเครื่องคิดเลขตั้งราคาฟรี →"
+        else:
+            ld_type = "WebSite" if page_key == "home" else "CollectionPage"
+            json_ld = {
+                "@context": "https://schema.org",
+                "@type": ld_type,
+                "name": title,
+                "description": desc,
+                "url": canonical,
+                "inLanguage": "th-TH",
+                "publisher": {**_org_ld(origin), "name": org_name},
+            }
+            cta_label = "เข้าชมหน้าเว็บ →"
         return _build_og_html(
             canonical_url=canonical,
             redirect_url=canonical,
@@ -922,7 +967,7 @@ def get_share_routes(db, brand_aggregate_helper=None):
             body_eyebrow=defaults["eyebrow"],
             body_h1=title,
             body_lede=desc,
-            cta_label="เข้าชมหน้าเว็บ →",
+            cta_label=cta_label,
             json_ld=json_ld,
         )
 

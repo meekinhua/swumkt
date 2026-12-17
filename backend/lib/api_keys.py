@@ -147,6 +147,11 @@ SCOPE_RULES: Sequence[Tuple[str, Set[str], re.Pattern]] = (
      re.compile(r"^/api/layoff-portal(/.*)?$")),
     ("cms.read", {"GET", "HEAD"},
      re.compile(r"^/api/layoff-portal(/.*)?$")),
+    # Pricing Tool ("ตั้งราคา น่าทำไหม") — live rate & formula management
+    ("cms.settings.write", {"POST", "PUT", "PATCH", "DELETE"},
+     re.compile(r"^/api/pricing/admin(/.*)?$")),
+    ("cms.read", {"GET", "HEAD"},
+     re.compile(r"^/api/pricing(/.*)?$")),
     # --- plan 2026-11 ---
     ("platform.settings", {"GET", "HEAD", "PUT"},
      re.compile(r"^/api/platform/llm-policy/?$")),

@@ -1500,6 +1500,12 @@ DEFAULT_SEO_PAGES: Dict[str, Dict[str, str]] = {
         "title": "น่าทำไหม · แกะทีละอาชีพด้วยตัวเลขจริง (YouTube @natummai) × SWU MKT",
         "description": "ดูคลิปแกะ 16 อาชีพและธุรกิจยอดฮิตด้วยตัวเลขจริงจากช่อง YouTube @natummai พร้อมคำนวณเงินทุน Runway 90 วัน คู่มือเปลี่ยนอาชีพ และเครื่องมือวิจัยตลาดฟรีจากสาขาการตลาด มศว",
     },
+    "pricing": {
+        "path": "/pricing",
+        "eyebrow": "SWUMKT × น่าทำไหม · PRICING CALCULATOR",
+        "title": "ตั้งราคาขายออนไลน์ · คำนวณค่าธรรมเนียม TikTok Shop, Shopee, Lazada, เดลิเวอรี, เข้าห้าง ฟรี | SWUMKT × น่าทำไหม",
+        "description": "เครื่องคิดเลขตั้งราคาขายออนไลน์ฟรี 18 ช่องทาง คำนวณค่าธรรมเนียม TikTok Shop, Shopee, Lazada, GP GrabFood, LINE MAN, ShopeeFood, Robinhood และเข้าห้าง 7-Eleven, Makro, Lotus's, Big C พร้อม ROAS เท่าทุน คำนวณในเครื่อง 100%",
+    },
     "announcements": {
         "path": "/announcements",
         "eyebrow": "SWU MKT · ANNOUNCEMENTS",

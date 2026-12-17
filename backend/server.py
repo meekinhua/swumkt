@@ -8512,6 +8512,16 @@ from routes.layoff_portal import get_layoff_portal_routes, seed_layoff_portal_po
 
 api_router.include_router(get_layoff_portal_routes(db, get_current_user, get_current_user_optional))
 
+# ============ PRICING WEBAPP ("ตั้งราคา น่าทำไหม") ============
+from routes.pricing_tool import (
+    get_pricing_tool_routes,
+    seed_pricing_config,
+    start_pricing_auto_update_scheduler,
+    stop_pricing_auto_update_scheduler,
+)
+
+api_router.include_router(get_pricing_tool_routes(db, get_current_user, get_current_user_optional))
+
 app.include_router(api_router)
 
 # ============ YOLO Detect — on-device PWA served as a sub-app at /api/yolo ============
@@ -8774,6 +8784,14 @@ async def startup_db_client():
         logging.warning(f"[LAYOFF-PORTAL] Skipped startup seed: {e}")
 
     try:
+        pr_res = await seed_pricing_config(db)
+        if pr_res.get("seeded"):
+            logging.info(f"[PRICING] Seeded baseline config version: {pr_res.get('version')}")
+        start_pricing_auto_update_scheduler(db)
+    except Exception as e:
+        logging.warning(f"[PRICING] Skipped startup seed/scheduler: {e}")
+
+    try:
         cw_res = await seed_faculty_courses(db)
         if cw_res.get("inserted"):
             logging.info(f"[COURSEWORK] Seeded faculty courses: {cw_res}")
@@ -8788,4 +8806,5 @@ async def startup_db_client():
 @app.on_event("shutdown")
 async def shutdown_db_client():
     stop_brand_monitor_scheduler()
+    stop_pricing_auto_update_scheduler()
     client.close()

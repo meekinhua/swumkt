@@ -19,7 +19,23 @@ import {
   NA_THAM_MAI_EPISODES,
   buildBrandMonitorLink,
 } from './naThamMaiEpisodes';
+import PlatformLogo from '@/pages/pricing/PlatformLogo';
+import { DEFAULT_PRICING_CONFIG } from '@/pages/pricing/pricingDefaults';
 import './na-tham-mai-theme.css';
+
+const SPOTLIGHT_PLATFORM_IDS = [
+  'tiktok_shop',
+  'shopee',
+  'lazada',
+  'grabfood',
+  'lineman',
+  'seven_eleven',
+  'makro',
+  'lotuss',
+];
+const SPOTLIGHT_PLATFORMS = SPOTLIGHT_PLATFORM_IDS
+  .map((id) => DEFAULT_PRICING_CONFIG.platforms.find((p) => p.id === id))
+  .filter(Boolean);
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -738,6 +754,19 @@ const LayoffPortalPage = () => {
                   <a href="#layoff-calculator" className="btn-pill ntm-btn-dark-ghost" data-testid="layoff-cta-calc">
                     <Calculator size={15} /> คำนวณเงินทุน & Runway 90 วัน
                   </a>
+                  <Link
+                    to="/pricing"
+                    className="btn-pill ntm-btn-dark-ghost"
+                    style={{
+                      borderColor: '#FACC15',
+                      color: '#FDE047',
+                      background: 'rgba(250, 204, 21, 0.14)',
+                      fontWeight: 700,
+                    }}
+                    data-testid="layoff-cta-pricing"
+                  >
+                    <Calculator size={15} /> คำนวณราคาขาย 18 ช่องทาง (ฟรี) →
+                  </Link>
                   {isAdmin && (
                     <button
                       type="button"
@@ -759,6 +788,148 @@ const LayoffPortalPage = () => {
                 <div className="ntm-stat-box">
                   <div style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ntm-ink-3)' }}>คู่มือ & เครื่องมือฟรี</div>
                   <div className="serif" style={{ fontSize: 'clamp(20px, 4.5vw, 26px)', fontWeight: 700, marginTop: 4, color: '#FAFAF9', whiteSpace: 'nowrap' }}>{Math.max(4, filteredArticles.length + services.length)} รายการ</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* FEATURED PRICING TOOL SPOTLIGHT (HIGH VISIBILITY TOP BANNER) */}
+        <section
+          className="ntm-section"
+          style={{ padding: '22px 0 8px' }}
+          data-testid="natummai-pricing-spotlight"
+        >
+          <div className="swu-container" style={{ padding: '0 24px' }}>
+            <div
+              style={{
+                borderRadius: 16,
+                border: '2px solid rgba(250, 204, 21, 0.65)',
+                background: 'linear-gradient(135deg, rgba(250, 204, 21, 0.14) 0%, rgba(28, 25, 23, 0.96) 55%, rgba(20, 18, 16, 0.98) 100%)',
+                boxShadow: '0 14px 36px rgba(0, 0, 0, 0.42)',
+                padding: '20px 22px',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 18,
+                overflow: 'hidden',
+              }}
+            >
+              <div style={{ flex: '1 1 420px', minWidth: 0 }}>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    background: 'rgba(250, 204, 21, 0.18)',
+                    border: '1px solid rgba(250, 204, 21, 0.45)',
+                    color: '#FACC15',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    marginBottom: 10,
+                  }}
+                >
+                  <Sparkles size={13} /> เครื่องมือใหม่ · ฟรี ไม่ต้องสมัครสมาชิก · SWUMKT × น่าทำไหม
+                </div>
+
+                <h2
+                  className="serif"
+                  style={{
+                    margin: '0 0 8px',
+                    fontSize: 'clamp(19px, 3vw, 24px)',
+                    lineHeight: 1.3,
+                    color: '#FFFFFF',
+                    fontWeight: 700,
+                  }}
+                >
+                  ขายดี แต่ไม่เหลือเงิน?{' '}
+                  <span style={{ color: '#FACC15' }}>ลองคำนวณราคาขายจริงครบ 18 ช่องทางก่อนลงขาย</span>
+                </h2>
+
+                <p
+                  style={{
+                    margin: '0 0 12px',
+                    fontSize: 13.5,
+                    lineHeight: 1.65,
+                    color: '#E7E5E4',
+                  }}
+                >
+                  ใส่แค่ <strong style={{ color: '#FDE047' }}>&quot;ต้นทุนต่อชิ้น&quot;</strong> เห็นทันทีว่าต้องตั้งราคาเท่าไหร่ โดนหักค่าธรรมเนียมกี่บาท เหลือกำไรจริงเท่าไหร่ และยิงแอดได้สูงสุดกี่ % — ครบทั้ง TikTok Shop, Shopee, Lazada, GrabFood, LINE MAN, ShopeeFood, Robinhood และเข้าห้าง 7-Eleven, Makro, Lotus&apos;s, Big C (คำนวณในเครื่องคุณ 100% ไม่เก็บต้นทุน)
+                </p>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                  {SPOTLIGHT_PLATFORMS.map((pl) => (
+                    <span
+                      key={pl.id}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '4px 9px 4px 5px',
+                        borderRadius: 999,
+                        background: 'rgba(14, 13, 12, 0.85)',
+                        border: '1px solid rgba(250, 204, 21, 0.25)',
+                        fontSize: 11.5,
+                        color: '#F5F5F4',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <PlatformLogo platform={pl} size={20} />
+                      <span>{pl.short_name || pl.name}</span>
+                    </span>
+                  ))}
+                  <span
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      background: 'rgba(250, 204, 21, 0.14)',
+                      border: '1px dashed rgba(250, 204, 21, 0.45)',
+                      fontSize: 11.5,
+                      color: '#FACC15',
+                      fontWeight: 700,
+                    }}
+                  >
+                    +10 ช่องทาง
+                  </span>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  flex: '0 1 250px',
+                  minWidth: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  gap: 8,
+                }}
+              >
+                <Link
+                  to="/pricing"
+                  className="btn-pill ntm-btn-yellow"
+                  style={{
+                    justifyContent: 'center',
+                    padding: '13px 18px',
+                    fontSize: 14.5,
+                    fontWeight: 800,
+                    boxShadow: '0 6px 20px rgba(250, 204, 21, 0.28)',
+                  }}
+                  data-testid="natummai-spotlight-pricing-cta"
+                >
+                  <Calculator size={16} /> เปิดเครื่องคิดเลขตั้งราคาขาย <ArrowRight size={15} />
+                </Link>
+                <div
+                  style={{
+                    fontSize: 11.5,
+                    color: '#D6CFC7',
+                    textAlign: 'center',
+                    lineHeight: 1.45,
+                  }}
+                >
+                  ใช้เวลา 10 วินาที · แชร์ผลเป็นรูป PNG ได้ · เรตอัปเดตล่าสุด
                 </div>
               </div>
             </div>
