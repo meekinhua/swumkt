@@ -35,6 +35,21 @@ import './pricing.css';
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const STORAGE_STATE_KEY = 'swumkt_pricing_user_state_v1';
 const STORAGE_CONFIG_KEY = 'swumkt_pricing_config_cache_v2';
+const STORAGE_VID_KEY = 'swumkt_pricing_vid_v1';
+const STORAGE_SID_KEY = 'swumkt_pricing_sid_v1';
+
+const getOrCreateAnonId = (storageObj, key) => {
+  const gen = () => `id_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  try {
+    const existing = storageObj.getItem(key);
+    if (existing && existing.length >= 4) return existing;
+    const next = gen();
+    storageObj.setItem(key, next);
+    return next;
+  } catch {
+    return gen();
+  }
+};
 
 const fmtBaht = (v) => {
   const n = Number(v);
@@ -206,6 +221,7 @@ export default function PricingAppPage() {
   const [st, setSt] = useState(loadInitialUserState);
   const [expandedCards, setExpandedCards] = useState({});
   const [toastMsg, setToastMsg] = useState('');
+  const [visitorStats, setVisitorStats] = useState(null);
 
   // Share warning modal & report modal
   const [sharePreviewUrl, setSharePreviewUrl] = useState('');
@@ -306,6 +322,40 @@ export default function PricingAppPage() {
   useEffect(() => {
     refreshLiveConfig();
   }, [refreshLiveConfig]);
+
+  useEffect(() => {
+    const vid = getOrCreateAnonId(typeof window !== 'undefined' ? window.localStorage : null, STORAGE_VID_KEY);
+    const sid = getOrCreateAnonId(typeof window !== 'undefined' ? window.sessionStorage : null, STORAGE_SID_KEY);
+    let cancelled = false;
+
+    const sendPing = async (isInitial) => {
+      if (!isInitial && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      try {
+        const res = await axios.post(
+          `${API}/pricing/analytics/ping`,
+          { visitor_id: vid, session_id: sid, is_initial_visit: isInitial },
+          { timeout: 5000 },
+        );
+        if (!cancelled && res.data && typeof res.data.online_now === 'number') {
+          setVisitorStats(res.data);
+        }
+      } catch {
+        // analytics ping is best-effort and never blocks calculator
+      }
+    };
+
+    sendPing(true);
+    const timer = setInterval(() => sendPing(false), 30000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') sendPing(false);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -632,6 +682,16 @@ export default function PricingAppPage() {
                 <div className="prc-title-eyebrow-row">
                   <span className="prc-brand-mark">SWUMKT × น่าทำไหม</span>
                   <span className="prc-title-pill">ฟรี · ครบ {allPlatforms.length} ช่องทาง</span>
+                  {visitorStats && (
+                    <span
+                      className="prc-live-pill"
+                      data-testid="pricing-live-stats"
+                      title={`วันนี้ ${Number(visitorStats.today_views || 0).toLocaleString('en-US')} ครั้ง (${Number(visitorStats.today_unique || 0).toLocaleString('en-US')} คน) · สะสม ${Number(visitorStats.total_unique || 0).toLocaleString('en-US')} คน`}
+                    >
+                      <span className="prc-live-dot" aria-hidden="true" />
+                      ออนไลน์ {Number(visitorStats.online_now || 0).toLocaleString('en-US')} คน · เข้าชมวันนี้ {Number(visitorStats.today_views || 0).toLocaleString('en-US')} · สะสม {Number(visitorStats.total_views || 0).toLocaleString('en-US')}
+                    </span>
+                  )}
                 </div>
                 <h1 className="prc-brand-title">
                   เครื่องคิดเลข<span className="prc-brand-title-accent">ตั้งราคาขายออนไลน์</span>

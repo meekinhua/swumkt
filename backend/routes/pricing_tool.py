@@ -610,6 +610,36 @@ class AutoUpdateConfigBody(BaseModel):
     max_auto_apply_delta_pp: Optional[float] = Field(default=None, ge=0.1, le=15.0)
 
 
+class AnalyticsPingBody(BaseModel):
+    visitor_id: str = Field(min_length=4, max_length=80)
+    session_id: str = Field(min_length=4, max_length=80)
+    is_initial_visit: bool = False
+    tab: Optional[str] = Field(default="sell", max_length=32)
+
+
+async def _get_pricing_analytics_summary(db) -> Dict[str, Any]:
+    now_ts = time.time()
+    cutoff_ts = now_ts - 90.0
+    today = _today_str()
+
+    online_now = await db.pricing_presence.count_documents({"last_seen_ts": {"$gte": cutoff_ts}})
+    today_doc = await db.pricing_daily_stats.find_one({"date": today}, {"_id": 0}) or {}
+    totals_doc = await db.pricing_stats_totals.find_one({"key": "global"}, {"_id": 0}) or {}
+    recent_days = await db.pricing_daily_stats.find(
+        {}, {"_id": 0, "date": 1, "pageviews": 1, "unique_visitors": 1}
+    ).sort("date", -1).limit(7).to_list(7)
+
+    return {
+        "online_now": int(online_now),
+        "today_views": int(today_doc.get("pageviews") or 0),
+        "today_unique": int(today_doc.get("unique_visitors") or 0),
+        "total_views": int(totals_doc.get("total_pageviews") or 0),
+        "total_unique": int(totals_doc.get("total_unique_visitors") or 0),
+        "date": today,
+        "last_7_days": recent_days,
+    }
+
+
 async def run_pricing_source_check(
     db,
     trigger: str = "manual",
@@ -914,6 +944,71 @@ def get_pricing_tool_routes(db, get_current_user, get_current_user_optional) -> 
             "id": doc["id"],
             "message": "รับแจ้งข้อมูลเรตเรียบร้อย ขอบคุณที่ช่วยกันตรวจสอบครับ",
         }
+
+    @router.post("/analytics/ping")
+    async def ping_pricing_analytics(body: AnalyticsPingBody):
+        """Privacy-preserving pageview & live online presence heartbeat (no IP, no user pricing data)."""
+        now_ts = time.time()
+        today = _today_str()
+        vid_hash = hashlib.sha256(body.visitor_id.strip().encode("utf-8")).hexdigest()[:24]
+        sid_hash = hashlib.sha256(body.session_id.strip().encode("utf-8")).hexdigest()[:24]
+
+        await db.pricing_presence.update_one(
+            {"session_id": sid_hash},
+            {
+                "$set": {
+                    "session_id": sid_hash,
+                    "visitor_id": vid_hash,
+                    "tab": (body.tab or "sell")[:32],
+                    "last_seen_ts": now_ts,
+                    "last_seen_at": _now_iso(),
+                }
+            },
+            upsert=True,
+        )
+        # Opportunistically prune stale presence rows (> 15 min inactive)
+        await db.pricing_presence.delete_many({"last_seen_ts": {"$lt": now_ts - 900.0}})
+
+        if body.is_initial_visit:
+            await db.pricing_daily_stats.update_one(
+                {"date": today},
+                {"$inc": {"pageviews": 1}, "$set": {"updated_at": _now_iso()}},
+                upsert=True,
+            )
+            await db.pricing_stats_totals.update_one(
+                {"key": "global"},
+                {"$inc": {"total_pageviews": 1}, "$set": {"updated_at": _now_iso()}},
+                upsert=True,
+            )
+            daily_vis = await db.pricing_daily_visitors.update_one(
+                {"date": today, "visitor_id": vid_hash},
+                {"$setOnInsert": {"date": today, "visitor_id": vid_hash, "first_seen_at": _now_iso()}},
+                upsert=True,
+            )
+            if daily_vis.upserted_id is not None:
+                await db.pricing_daily_stats.update_one(
+                    {"date": today},
+                    {"$inc": {"unique_visitors": 1}},
+                    upsert=True,
+                )
+            all_vis = await db.pricing_all_visitors.update_one(
+                {"visitor_id": vid_hash},
+                {"$setOnInsert": {"visitor_id": vid_hash, "first_seen_at": _now_iso()}},
+                upsert=True,
+            )
+            if all_vis.upserted_id is not None:
+                await db.pricing_stats_totals.update_one(
+                    {"key": "global"},
+                    {"$inc": {"total_unique_visitors": 1}},
+                    upsert=True,
+                )
+
+        return await _get_pricing_analytics_summary(db)
+
+    @router.get("/analytics/stats")
+    async def get_pricing_analytics_stats():
+        """Public summary of /pricing live online count, today's views, and total views."""
+        return await _get_pricing_analytics_summary(db)
 
     # ---- Admin Endpoints (Zero-Redeploy Platform / Rate / Formula Management) ----
 
